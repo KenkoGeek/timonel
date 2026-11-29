@@ -1,3 +1,21 @@
+# [3.2.0](https://github.com/KenkoGeek/timonel/compare/v3.1.2...v3.2.0) (2026-11-29)
+
+### Bug Fixes
+
+- **helm:** compose typed value references ([#311](https://github.com/KenkoGeek/timonel/issues/311)) ([d192bc9](https://github.com/KenkoGeek/timonel/commit/d192bc952696c18f2512167c43e24b013a0e4a8d))
+- **helm:** enforce typed-only chart resources ([#317](https://github.com/KenkoGeek/timonel/issues/317)) ([99da524](https://github.com/KenkoGeek/timonel/commit/99da5244463145bdaa194e0c8708190b9140d9c0))
+- **helm:** preserve vendored dependencies ([#309](https://github.com/KenkoGeek/timonel/issues/309)) ([acc1718](https://github.com/KenkoGeek/timonel/commit/acc17188fb4f602fcd3c2b330df8d8c327759713))
+- **helm:** reuse chart writer logger ([#310](https://github.com/KenkoGeek/timonel/issues/310)) ([b666bd5](https://github.com/KenkoGeek/timonel/commit/b666bd5f77dca217182e0ae8c70613bd17df74c3))
+- **helm:** validate delimiters with parser semantics ([#294](https://github.com/KenkoGeek/timonel/issues/294)) ([4536600](https://github.com/KenkoGeek/timonel/commit/4536600761802422904967e9d4485fa7f03c41bb))
+- **security:** remove Helm validator regex backtracking ([#291](https://github.com/KenkoGeek/timonel/issues/291)) ([0dc7b36](https://github.com/KenkoGeek/timonel/commit/0dc7b362193b8d372ea478b6712551c9f04f7254))
+
+### Features
+
+- **core:** expose full Helm chart metadata ([#313](https://github.com/KenkoGeek/timonel/issues/313)) ([48fd601](https://github.com/KenkoGeek/timonel/commit/48fd601dafc471d76abf1ef03199fa7b2e9c3984))
+- **helm:** add typed map value operations ([#312](https://github.com/KenkoGeek/timonel/issues/312)) ([065930d](https://github.com/KenkoGeek/timonel/commit/065930db05a2abb545e1a8a740c67867405971fb))
+- **helm:** package arbitrary chart files ([#314](https://github.com/KenkoGeek/timonel/issues/314)) ([d85408d](https://github.com/KenkoGeek/timonel/commit/d85408da24c6a09c9e74c223c9a3097bb4ad9d64))
+- **umbrella:** support dependency-only subcharts ([#315](https://github.com/KenkoGeek/timonel/issues/315)) ([023365c](https://github.com/KenkoGeek/timonel/commit/023365c1631e42f5e944927b2174d4a9d2574b46))
+
 ## [3.1.2](https://github.com/KenkoGeek/timonel/compare/v3.1.1...v3.1.2) (2026-09-06)
 
 ### Bug Fixes
