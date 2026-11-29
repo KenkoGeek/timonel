@@ -38,6 +38,21 @@ const definitions = {
     severity: 'error',
     message: 'A blocking finding prevents the requested operation.',
   },
+  HELM_ENGINE_UNSUPPORTED: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'Use a certified stable Helm 4 executable for this platform.',
+  },
+  HELM_ENGINE_CAPABILITY_MISSING: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'The Helm executable lacks a required CLI capability.',
+  },
+  HELM_ENGINE_INTEGRITY_FAILED: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'The Helm executable does not match the certified binary digest.',
+  },
   HELM_PROCESS_START_FAILED: {
     outcome: 'failure',
     severity: 'error',

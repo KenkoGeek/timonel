@@ -33,6 +33,10 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm build
+      - run: "set -eu\ndir=\"$RUNNER_TEMP/timonel-helm-4.3.2\"\nmkdir -p \"$dir\"\ncurl --fail --silent --show-error --location
+          --retry 3 https://get.helm.sh/helm-v4.3.2-linux-amd64.tar.gz -o \"$dir/helm.tar.gz\"\necho \"d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983\
+          \  $dir/helm.tar.gz\" | sha256sum --check -\ntar -xzf \"$dir/helm.tar.gz\" -C \"$dir\" linux-amd64/helm\nTIMONEL_TEST_HELM=\"\
+          $dir/linux-amd64/helm\" node --test tests/unit/helm-engine.test.ts tests/integration/helm-engine.test.ts"
       - run: pnpm format:check
         if: matrix.node == '24.15.0'
       - run: pnpm md:lint
