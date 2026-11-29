@@ -212,7 +212,12 @@ class Reader {
       });
     }
     const type = value.type;
-    if (type === undefined) return this.unknown(pointer, 'untyped-region');
+    if (type === undefined) {
+      const unrestricted = Object.keys(value).every(
+        (key) => annotations.has(key) || ['$schema', 'definitions', '$defs'].includes(key),
+      );
+      return this.unknown(pointer, unrestricted ? 'unconstrained' : 'untyped-region');
+    }
     const types = Array.isArray(type) ? type : [type];
     if (types.length === 0 || !types.every(schemaType) || new Set(types).size !== types.length)
       invalidSchema();
@@ -276,6 +281,13 @@ class Reader {
  */
 const schemaToken = Symbol('value-schema');
 
+/** @internal Trusted normalized IR composition boundary. Not a package export. */
+export let deriveValueSchema: (
+  provenance: SchemaProvenance,
+  root: SchemaNode,
+  regions: readonly UnknownRegion[],
+) => ValueSchema;
+
 export class ValueSchema {
   readonly #validated = true;
   /** Original schema provenance and exact source digest. */
@@ -296,6 +308,11 @@ export class ValueSchema {
     this.root = root;
     this.unknownRegions = Object.freeze([...regions]);
     Object.freeze(this);
+  }
+
+  static {
+    deriveValueSchema = (provenance, root, regions) =>
+      new ValueSchema(schemaToken, provenance, root, regions);
   }
 
   /** Check the private brand of an admitted schema coverage result. */

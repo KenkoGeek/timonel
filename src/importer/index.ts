@@ -5,6 +5,7 @@ import { isContentDigest, type ContentDigest } from '../compiler/digest.js';
 import { ChartLock } from '../registry/lock.js';
 import { ChartCache, type CachedChart } from '../registry/cache.js';
 import { ValueSchema } from '../type-system/schema.js';
+import { applySupplementalContracts, type SupplementalContract } from '../type-system/contracts.js';
 import { generateValuesTypes, type GeneratedValuesTypes } from '../type-system/generator.js';
 import { validateValues } from '../type-system/validate.js';
 import type { ValuesValidationReport } from '../type-system/validation-model.js';
@@ -135,6 +136,19 @@ export class ImportedChart {
   /** Return a defensive copy of the original OCI manifest when present. */
   readManifest(): Uint8Array | undefined {
     return this.#cached.readManifest();
+  }
+
+  /**
+   * Return an authoring view with explicit supplemental schema coverage.
+   * @remarks Original chart bytes and lock remain unchanged. Reapply the
+   * same contracts after offline replay; contracts are not embedded in the lock.
+   */
+  withContracts(contracts: readonly SupplementalContract[]): ImportedChart {
+    return new ImportedChart(
+      importedToken,
+      this.#cached,
+      applySupplementalContracts(this.schema, contracts),
+    );
   }
 
   /** Validate supplied values without merging defaults or evaluating templates. */

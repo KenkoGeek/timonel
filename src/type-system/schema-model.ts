@@ -6,12 +6,22 @@ export type SchemaType = 'null' | 'boolean' | 'string' | 'integer' | 'number' | 
 /** Immutable JSON-compatible schema annotation or constraint value. */
 export type SchemaData = CanonicalValue;
 
+/** Evidence of an explicit supplemental authoring schema. */
+export interface SupplementalSchemaEvidence {
+  /** Target JSON Pointer in the original admitted schema. */
+  readonly pointer: string;
+  /** SHA-256 of the exact supplemental schema document. */
+  readonly digest: ContentDigest;
+}
+
 /** Provenance of an imported values schema; a missing document is not inferred. */
 export interface SchemaProvenance {
   /** Origin of the schema evidence. */
   readonly kind: 'schema' | 'missing';
   /** SHA-256 of original schema bytes, when supplied. */
   readonly digest?: ContentDigest;
+  /** Supplemental authoring evidence, separate from the original schema digest. */
+  readonly supplemental?: readonly SupplementalSchemaEvidence[];
 }
 
 /** Reasons a region cannot be safely translated into an authoring contract. */

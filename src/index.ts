@@ -93,3 +93,6 @@ export type {
   AcquisitionCredentials,
   RemoteTransportOptions,
 } from './integrations/helm/transport.js';
+
+export { SupplementalContract, applySupplementalContracts } from './type-system/contracts.js';
+export type { SupplementalSchemaEvidence } from './type-system/schema-model.js';

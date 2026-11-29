@@ -93,6 +93,17 @@ const definitions = {
     severity: 'error',
     message: 'Values validation exceeded an execution or admission limit.',
   },
+  SUPPLEMENTAL_CONTRACT_INVALID: {
+    outcome: 'invalid-input',
+    severity: 'error',
+    message: 'The supplemental values contract is invalid or targets no unknown region.',
+  },
+  SUPPLEMENTAL_CONTRACT_UNSAFE: {
+    outcome: 'blocked',
+    severity: 'error',
+    message:
+      'The supplemental values contract could replace an existing or unresolved upstream constraint.',
+  },
   VALUE_SCHEMA_INVALID: {
     outcome: 'blocked',
     severity: 'error',
