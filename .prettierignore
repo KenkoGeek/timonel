@@ -8,3 +8,9 @@ pnpm-lock.yaml
 specs/
 .speckit-agent/
 coverage/
+
+# WorkflowForge owns generated YAML formatting.
+.github/workflows/*.yml
+.github/workflows/*.yaml
+pipelines/.venv/
+.tmp/

@@ -1,6 +1,17 @@
-# Enhanced CodeQL Analysis - Multi-Language Security Scanning
+#     __________________________
+#  __/                          |
+#  \                            |
+#   \_________          ________/
+#             \        /
+#              |      |
+#             /        \
+#         ___/          \___
+#        |__________________|
+#
+# WorkflowForge | Pipeline as Code
+# Automatically generated. Do not edit manually.
+# https://github.com/brainynimbus/workflowforge
 name: CodeQL Analysis
-
 on:
   push:
     branches:
@@ -10,102 +21,80 @@ on:
       - main
       - next
   schedule:
-    - cron: '17 8 * * 4' # Weekly on Thursday at 8:17 AM UTC
+    - cron: 17 8 * * 4
   workflow_dispatch:
     inputs:
       languages:
-        description: 'Languages to analyze'
-        required: false
-        default: 'javascript-typescript'
         type: choice
+        description: Languages to analyze
+        required: false
+        default: javascript-typescript
         options:
-          - 'javascript-typescript'
-          - 'javascript-typescript,yaml'
-          - 'all'
-
-concurrency:
-  group: codeql-analysis-${{ github.ref }}
-  cancel-in-progress: true
-
-permissions:
-  contents: read
-  security-events: write
-  actions: read
-
+          - javascript-typescript
+          - javascript-typescript,yaml
+          - all
 jobs:
   analyze:
     name: CodeQL Analysis
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        language:
-          - 'javascript-typescript'
-        include:
-          - language: 'javascript-typescript'
-            build-mode: 'none'
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        name: Checkout repository
         with:
           fetch-depth: 0
-
-      - name: Initialize CodeQL
-        uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+      - uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066
+        name: Initialize CodeQL
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
           config-file: .github/codeql/codeql-config.yml
-
-      - name: Setup pnpm (for JavaScript/TypeScript)
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        name: Setup pnpm (for JavaScript/TypeScript)
         if: matrix.language == 'javascript-typescript'
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - name: Setup Node.js (for JavaScript/TypeScript)
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        name: Setup Node.js (for JavaScript/TypeScript)
         if: matrix.language == 'javascript-typescript'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '24.15.0'
+          node-version: 24.15.0
           check-latest: true
-          cache: 'pnpm'
-
-      - name: Install dependencies (for JavaScript/TypeScript)
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        name: Install dependencies (for JavaScript/TypeScript)
         if: matrix.language == 'javascript-typescript'
-        run: pnpm install --frozen-lockfile
-
-      - name: Build project (for JavaScript/TypeScript)
+      - run: "pnpm build\n# Ensure TypeScript compilation is complete for CodeQL analysis\npnpm typecheck\n"
+        name: Build project (for JavaScript/TypeScript)
         if: matrix.language == 'javascript-typescript'
-        run: |
-          pnpm build
-          # Ensure TypeScript compilation is complete for CodeQL analysis
-          pnpm typecheck
-
-      - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+      - uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066
+        name: Perform CodeQL Analysis
         with:
-          category: '/language:${{matrix.language}}'
+          category: /language:${{matrix.language}}
           upload: true
-
-  # Summary job
+    strategy:
+      matrix:
+        include:
+          - language: javascript-typescript
+            build-mode: none
+        language:
+          - javascript-typescript
+      fail-fast: false
+    timeout-minutes: 30
   security-summary:
     name: Security Analysis Summary
     runs-on: ubuntu-latest
-    needs: [analyze]
+    steps:
+      - run: "echo \"## Security Analysis Summary\" >> $GITHUB_STEP_SUMMARY\necho \"| Analysis | Status |\" >> $GITHUB_STEP_SUMMARY\n\
+          echo \"|----------|--------|\" >> $GITHUB_STEP_SUMMARY\necho \"| CodeQL Analysis | ${{ needs.analyze.result }} |\"\
+          \ >> $GITHUB_STEP_SUMMARY\n\nif [[ \"${{ needs.analyze.result }}\" == \"failure\" ]]; then\n  echo \"❌ CodeQL analysis
+          failed\"\n  exit 1\nelse\n  echo \"✅ CodeQL analysis completed successfully\"\nfi\n"
+        name: Generate security summary
+    needs:
+      - analyze
     if: always()
     timeout-minutes: 5
-    steps:
-      - name: Generate security summary
-        run: |
-          echo "## Security Analysis Summary" >> $GITHUB_STEP_SUMMARY
-          echo "| Analysis | Status |" >> $GITHUB_STEP_SUMMARY
-          echo "|----------|--------|" >> $GITHUB_STEP_SUMMARY
-          echo "| CodeQL Analysis | ${{ needs.analyze.result }} |" >> $GITHUB_STEP_SUMMARY
-
-          if [[ "${{ needs.analyze.result }}" == "failure" ]]; then
-            echo "❌ CodeQL analysis failed"
-            exit 1
-          else
-            echo "✅ CodeQL analysis completed successfully"
-          fi
+concurrency:
+  group: codeql-analysis-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  actions: read
+  contents: read
+  security-events: write

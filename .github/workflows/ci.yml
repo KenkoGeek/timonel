@@ -1,26 +1,27 @@
+#     __________________________
+#  __/                          |
+#  \                            |
+#   \_________          ________/
+#             \        /
+#              |      |
+#             /        \
+#         ___/          \___
+#        |__________________|
+#
+# WorkflowForge | Pipeline as Code
+# Automatically generated. Do not edit manually.
+# https://github.com/brainynimbus/workflowforge
 name: CI
-
 on:
   pull_request:
-    branches: [next, main]
+    branches:
+      - next
+      - main
   workflow_dispatch:
-
-concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
-permissions:
-  contents: read
-
 jobs:
   build:
     name: Build (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        node: ['22.22.2', '24.15.0', '26']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
@@ -38,3 +39,16 @@ jobs:
         if: matrix.node == '24.15.0'
       - run: pnpm security:audit
         if: matrix.node == '24.15.0'
+    strategy:
+      matrix:
+        node:
+          - 22.22.2
+          - 24.15.0
+          - '26'
+      fail-fast: false
+    timeout-minutes: 15
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read

@@ -1,0 +1,11 @@
+[project]
+name = "timonel-pipelines"
+version = "0.1.0"
+requires-python = ">=3.13,<3.14"
+dependencies = ["workflowforge"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+workflowforge = { git = "https://github.com/brainynimbus/workflowforge.git", rev = "c28c7463efc63cd32f5c62e3d0802b9739ec8c7b" }
