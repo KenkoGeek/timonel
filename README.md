@@ -1,5 +1,7 @@
 # Timonel
 
+<img src="assets/logo.png" alt="Timonel logo" width="180" />
+
 [![License: MIT][license-badge]][license-url]
 [![npm version][npm-badge]][npm-url]
 [![Security][security-badge]][security-url]
@@ -14,6 +16,8 @@
 cdk8s and cdk8s-plus. Kubernetes resources stay typed in application code while Timonel handles
 Helm chart structure, values files, helpers, environment variants, policy validation, and final
 chart output.
+
+**Website:** [kenkogeek.github.io/timonel-web](https://kenkogeek.github.io/timonel-web/)
 
 The library API is the primary product. The `tl` CLI is a convenience layer for scaffolding,
 synthesis, Helm validation, deployment, and umbrella-chart workflows.
