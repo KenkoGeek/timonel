@@ -139,7 +139,12 @@ export class ChartTransport {
   }
 
   /** Download bytes without exceeding the supplied response-body budget. */
-  async get(value: string, maximum: number, accept: string): Promise<Buffer> {
+  async get(
+    value: string,
+    maximum: number,
+    accept: string,
+    requireComplete = false,
+  ): Promise<Buffer> {
     const url = parseUrl(value);
     if (
       url.origin !== this.#origin ||
@@ -186,6 +191,7 @@ export class ChartTransport {
             // the authorized destination or receive credentials indirectly.
             if (
               res.statusCode !== 200 ||
+              (requireComplete && res.headers.link !== undefined) ||
               (res.headers['content-encoding'] !== undefined &&
                 res.headers['content-encoding'] !== 'identity')
             ) {

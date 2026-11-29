@@ -53,6 +53,25 @@ requires a safe acquisition and archive representation. A digest pin alone
 does not establish trust. Full external composition and offline cache
 certification are separate stages.
 
+## Remote discovery
+
+The internal discovery adapter obtains repository candidates from the
+authenticated origin index and OCI candidates from manifests and their
+digest-verified configuration blobs. Exact OCI versions use direct tag
+lookup, with Helm's plus-to-underscore build metadata encoding. Manifest
+digest selectors use direct digest lookup. Explicit ranges use a complete
+tag list and inspect the highest matching precedence, or matching
+candidates when an archive digest is supplied. Equal-precedence ambiguity
+is rejected. Discovery does not download chart layers.
+
+The repository index is bounded to 4 MiB, tag lists to 256 KiB and 10,000
+tags, and OCI candidate inspection to 32 manifests. Paginated tag lists
+are rejected rather than silently resolving an incomplete catalog.
+The same-origin HTTPS policy and explicit Basic or pre-issued Bearer
+credentials apply. Acquisition independently rechecks selected pins.
+This profile does not certify automatic token exchanges, cross-origin
+redirects or commercial registry interoperability.
+
 References: [Helm registries](https://helm.sh/docs/topics/registries/),
 [Helm repository index](https://github.com/helm/helm/blob/v4.3.2/pkg/repo/v1/index.go),
 and [Helm OCI tag resolution](https://github.com/helm/helm/blob/v4.3.2/pkg/registry/tag.go).

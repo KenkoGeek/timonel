@@ -77,7 +77,8 @@ function record(value: unknown, keys: readonly string[]): value is Record<string
   });
 }
 
-function exactVersion(value: unknown): value is string {
+/** @internal Canonical exact chart version, retaining build metadata. */
+export function exactVersion(value: unknown): value is string {
   if (typeof value !== 'string' || value.length > 256) return false;
   const parsed = parse(value);
   return (

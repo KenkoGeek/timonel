@@ -44,9 +44,10 @@ The transport is not a network sandbox: the caller must authorize the
 origin and enforce deployment-specific network and concurrency policy.
 TLS and digest agreement establish origin and content integrity, not
 publisher signature trust. Automatic registry authentication challenges,
-cross-origin blob redirects, commercial registry interoperability, initial
-remote catalog discovery and reproducible directory archive generation
-remain outside this certified slice. Replay the acquired archive bytes
+cross-origin blob redirects, commercial registry interoperability and reproducible
+directory archive generation
+remain outside this certified slice. See [chart sources](chart-sources.md)
+for bounded remote catalog discovery. Replay the acquired archive bytes
 rather than repackaging a directory. Test fixtures use real loopback TLS
 and OCI Distribution-compatible endpoints, not a commercial registry.
 
