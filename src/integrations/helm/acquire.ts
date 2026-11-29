@@ -1,15 +1,10 @@
 import { lstat, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { stringify } from 'yaml';
+import { assertHelmIdentity } from './catalog.js';
 import { types } from 'node:util';
 import { TimonelError } from '../../contracts/diagnostics.js';
-import {
-  sha256,
-  isContentDigest,
-  verifyDigest,
-  type ContentDigest,
-} from '../../compiler/digest.js';
+import { sha256 } from '../../compiler/digest.js';
 import { ARCHIVE_LIMITS, readChartArchive, type ReadChartArchive } from '../../importer/archive.js';
 import {
   readBoundedFile,
@@ -23,26 +18,22 @@ import {
 } from '../../importer/source.js';
 import { HelmEngine } from './engine.js';
 
-const OCI_MANIFEST = 'application/vnd.oci.image.manifest.v1+json';
-const OCI_CONFIG = 'application/vnd.cncf.helm.config.v1+json';
-const OCI_LAYER = 'application/vnd.cncf.helm.chart.content.v1.tar+gzip';
-const OCI_PROVENANCE = 'application/vnd.cncf.helm.chart.provenance.v1.prov';
-const MANIFEST_LIMIT = 256 * 1024;
+import { ChartTransport, type RemoteTransportOptions } from './transport.js';
+import {
+  fetchPinnedRepository,
+  fetchPinnedOci,
+  verifyOciManifest,
+  MANIFEST_LIMIT,
+} from './catalog.js';
 
-/** Origin-bound credentials supplied by a trusted application, never a source reference. */
-export interface AcquisitionCredentials {
-  readonly origin: string;
-  readonly username: string;
-  readonly password: string;
-}
-
-/** Internal acquisition options; access to remote origins is explicitly enabled. */
-export interface RemoteAcquisition {
-  readonly allowNetwork: boolean;
-  readonly credentials?: AcquisitionCredentials;
-  /** Exact original OCI manifest bytes from an origin-scoped catalog. */
+/** Remote acquisition configuration, with optional previously observed OCI evidence. */
+export interface RemoteAcquisition extends RemoteTransportOptions {
+  /** Optional original manifest bytes; live origin evidence is always fetched again. */
   readonly manifest?: Uint8Array;
 }
+
+export { verifyOciManifest } from './catalog.js';
+export type { AcquisitionCredentials } from './transport.js';
 
 /** Accepted chart with verified source metadata and original archive bytes. */
 export class AcquiredChart {
@@ -108,94 +99,6 @@ function failed(): never {
   throw new TimonelError('CHART_ACQUISITION_FAILED');
 }
 
-function object(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function descriptor(value: unknown, media: string): { digest: ContentDigest; size: number } {
-  if (
-    !object(value) ||
-    value.mediaType !== media ||
-    !isContentDigest(value.digest) ||
-    typeof value.size !== 'number' ||
-    !Number.isSafeInteger(value.size) ||
-    value.size < 0 ||
-    value.urls !== undefined ||
-    value.data !== undefined
-  )
-    failed();
-  return { digest: value.digest, size: value.size };
-}
-
-/** Verify the OCI manifest digest and bind the chart layer descriptor to the archive pin. */
-export function verifyOciManifest(source: ResolvedChartSource, manifest: Uint8Array): number {
-  if (
-    !ResolvedChartSource.is(source) ||
-    source.source.kind !== 'oci' ||
-    source.manifestDigest === undefined ||
-    types.isProxy(manifest) ||
-    !types.isUint8Array(manifest) ||
-    manifest.byteLength > MANIFEST_LIMIT
-  )
-    invalid();
-  if (!verifyDigest(manifest, source.manifestDigest))
-    throw new TimonelError('CHART_SOURCE_DIGEST_MISMATCH');
-  let document: unknown;
-  try {
-    document = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(manifest));
-  } catch {
-    return failed();
-  }
-  if (
-    !object(document) ||
-    document.schemaVersion !== 2 ||
-    document.mediaType !== OCI_MANIFEST ||
-    !Array.isArray(document.layers) ||
-    document.layers.length < 1 ||
-    document.layers.length > 2
-  )
-    failed();
-  const config = descriptor(document.config, OCI_CONFIG);
-  if (config.size > MANIFEST_LIMIT) failed();
-  let layer: { digest: ContentDigest; size: number } | undefined;
-  let provenance = false;
-  for (const item of document.layers) {
-    if (!object(item)) failed();
-    if (item.mediaType === OCI_LAYER && !layer) layer = descriptor(item, OCI_LAYER);
-    else if (item.mediaType === OCI_PROVENANCE && !provenance) {
-      if (descriptor(item, OCI_PROVENANCE).size > MANIFEST_LIMIT) failed();
-      provenance = true;
-    } else failed();
-  }
-  if (!layer || layer.digest !== source.digest || layer.size > ARCHIVE_LIMITS.compressedBytes)
-    failed();
-  return layer.size;
-}
-
-function credentialFor(
-  origin: string,
-  supplied: AcquisitionCredentials | undefined,
-): AcquisitionCredentials | undefined {
-  if (supplied === undefined) return undefined;
-  if (
-    typeof supplied !== 'object' ||
-    supplied === null ||
-    supplied.origin !== origin ||
-    typeof supplied.username !== 'string' ||
-    typeof supplied.password !== 'string' ||
-    !supplied.username ||
-    !supplied.password ||
-    supplied.username.includes(':') ||
-    supplied.username.length > 4096 ||
-    supplied.password.length > 4096 ||
-    [supplied.username, supplied.password].some((value) =>
-      [...value].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127),
-    )
-  )
-    invalid();
-  return { origin, username: supplied.username, password: supplied.password };
-}
-
 async function workspace<T>(
   action: (dir: string, env: Readonly<Record<string, string>>, output: string) => Promise<T>,
 ): Promise<T> {
@@ -246,6 +149,26 @@ async function outputArchive(directory: string): Promise<Buffer> {
   return readBoundedFile(join(directory, files[0]), ARCHIVE_LIMITS.compressedBytes);
 }
 
+/** Compare the exact admitted archive metadata against Helm's own reader. */
+async function checkHelmArchive(
+  engine: HelmEngine,
+  acquired: AcquiredChart,
+  dir: string,
+  env: Readonly<Record<string, string>>,
+): Promise<AcquiredChart> {
+  const path = join(dir, 'admitted.tgz');
+  await writeFile(path, acquired.readArchive(), { mode: 0o600, flag: 'wx' });
+  const result = await engine.run({
+    args: ['show', 'chart', path, '--color=never'],
+    cwd: dir,
+    env,
+    timeoutMs: 30_000,
+    maxBufferBytes: 1024 * 1024,
+  });
+  assertHelmIdentity(result.stdout, acquired.source);
+  return acquired;
+}
+
 /** Acquire a local archive or a checked directory, entirely offline. */
 export async function acquireLocalChart(
   engine: HelmEngine,
@@ -279,16 +202,15 @@ export async function acquireLocalChart(
     const resolved = ResolvedChartSource.resolve(ref, [
       { name: chart.name, version: chart.version, digest },
     ]);
-    return AcquiredChart.verify(resolved, bytes);
+    return checkHelmArchive(engine, await AcquiredChart.verify(resolved, bytes), dir, env);
   });
 }
 
 /**
- * Acquire a pinned repository or OCI chart through the certified Helm engine.
- * @remarks Catalog resolution precedes this operation. No --untar, arbitrary
- * flags, inherited credential stores, or credentials in argv. The private
- * workspace is destroyed on success and failure. Transfer limits apply to
- * admitted files; Helm's internal remote download allocation is not sandboxed.
+ * Acquire pinned remote bytes through the bounded HTTPS transport and admit
+ * them before passing a local archive to the certified Helm engine.
+ * @remarks No Helm network calls, credential files, redirects or implicit
+ * fallback to another version. The caller explicitly authorizes the origin.
  */
 export async function acquireRemoteChart(
   engine: HelmEngine,
@@ -296,102 +218,31 @@ export async function acquireRemoteChart(
   options: RemoteAcquisition,
 ): Promise<AcquiredChart> {
   if (!ResolvedChartSource.is(source) || source.source.kind === 'local') invalid();
-  if (options.allowNetwork !== true) throw new TimonelError('CHART_NETWORK_NOT_AUTHORIZED');
   const ref = source.source;
   const origin =
     ref.kind === 'repository'
       ? new URL(ref.repository).origin
       : new URL(ref.reference.replace(/^oci:/, 'https:')).origin;
-  const credentials = credentialFor(origin, options.credentials);
-  let manifest: Uint8Array | undefined;
-  let layerSize: number | undefined;
-  if (ref.kind === 'oci') {
+  const transport = new ChartTransport(origin, options);
+  let evidence: Buffer | undefined;
+  if (options.manifest !== undefined) {
     if (
-      options.manifest === undefined ||
+      ref.kind !== 'oci' ||
       types.isProxy(options.manifest) ||
       !types.isUint8Array(options.manifest) ||
       options.manifest.byteLength > MANIFEST_LIMIT
     )
       invalid();
-    manifest = Buffer.from(options.manifest);
-    layerSize = verifyOciManifest(source, manifest);
-  } else if (options.manifest !== undefined) invalid();
-  return workspace(async (dir, env, output) => {
-    const repoConfig = join(dir, 'repositories.yaml');
-    const repoCache = join(dir, 'repository-cache');
-    const registryConfig = join(dir, 'registry.json');
-    const contentCache = join(dir, 'content-cache');
-    const common = [
-      '--repository-config',
-      repoConfig,
-      '--repository-cache',
-      repoCache,
-      '--registry-config',
-      registryConfig,
-      '--content-cache',
-      contentCache,
-      '--color=never',
-    ];
-    const run = (args: readonly string[]) =>
-      engine.run({
-        args: [...args, ...common],
-        cwd: dir,
-        env,
-        timeoutMs: 30_000,
-        maxBufferBytes: 1024 * 1024,
-      });
-    await writeFile(
-      registryConfig,
-      JSON.stringify({
-        auths:
-          ref.kind === 'oci' && credentials
-            ? {
-                [new URL(origin).host]: {
-                  auth: Buffer.from(credentials.username + ':' + credentials.password).toString(
-                    'base64',
-                  ),
-                },
-              }
-            : {},
-      }),
-      { mode: 0o600, flag: 'wx' },
-    );
-    await writeFile(
-      repoConfig,
-      stringify({
-        apiVersion: 'v1',
-        repositories:
-          ref.kind === 'repository'
-            ? [
-                {
-                  name: 'timonel-source',
-                  url: ref.repository,
-                  pass_credentials_all: false,
-                  insecure_skip_tls_verify: false,
-                  ...(credentials
-                    ? { username: credentials.username, password: credentials.password }
-                    : {}),
-                },
-              ]
-            : [],
-      }),
-      { mode: 0o600, flag: 'wx' },
-    );
-    if (ref.kind === 'repository') {
-      await run(['repo', 'update', 'timonel-source']);
-      await run([
-        'pull',
-        'timonel-source/' + source.name,
-        '--version',
-        source.version,
-        '--destination',
-        output,
-      ]);
-    } else {
-      await run(['pull', ref.reference + '@' + source.manifestDigest, '--destination', output]);
-    }
-    const bytes = await outputArchive(output);
-    if (layerSize !== undefined && bytes.length !== layerSize) failed();
-    return AcquiredChart.verify(source, bytes, manifest);
-  });
+    evidence = Buffer.from(options.manifest);
+    verifyOciManifest(source, evidence);
+  }
+  const acquired =
+    ref.kind === 'repository'
+      ? await AcquiredChart.verify(source, await fetchPinnedRepository(transport, source))
+      : await (async () => {
+          const result = await fetchPinnedOci(transport, source);
+          if (evidence !== undefined && !evidence.equals(result.manifest)) failed();
+          return AcquiredChart.verify(source, result.archive, result.manifest);
+        })();
+  return workspace((dir, env) => checkHelmArchive(engine, acquired, dir, env));
 }
