@@ -8,6 +8,12 @@ importers:
 
   .:
     dependencies:
+      cdk8s:
+        specifier: 2.70.129
+        version: 2.70.129(constructs@10.8.1)
+      constructs:
+        specifier: 10.8.1
+        version: 10.8.1
       semver:
         specifier: 7.8.6
         version: 7.8.6
@@ -442,6 +448,16 @@ packages:
     resolution: {integrity: sha512-P8BjAsXvZS+VIDUI11hHCQEv74YT67YUi5JJFNWIqL235sBmjX4+qx9Muvls5ivyNENctx46xQLQ3aTuE7ssaQ==}
     engines: {node: '>=6'}
 
+  cdk8s@2.70.129:
+    resolution: {integrity: sha512-VuXNP+k1Z+exV06hZjPz85roAUi2gqexkIpcvjcB9GWWQHCI+VlEDpPHVyRnCoQmAqsP6XHUPyFaJNw1stXbWA==}
+    engines: {node: '>= 16.20.0'}
+    peerDependencies:
+      constructs: ^10
+    bundledDependencies:
+      - fast-json-patch
+      - follow-redirects
+      - yaml
+
   character-entities-legacy@3.0.0:
     resolution: {integrity: sha512-RpPp0asT/6ufRm//AJVwpViZbGM/MkjQFxJccQRHmISF/22NBtsHqAWmL+/pmkPWoIUJdWyeVleTl1wydHATVQ==}
 
@@ -462,6 +478,9 @@ packages:
   commander@8.3.0:
     resolution: {integrity: sha512-OkTL9umf+He2DZkUq8f8J9of7yL6RJKI24dVITBmNfZBmri9zYZQrKkuXiKhyfPSu8tUhnVBB1iKXevvnlR4Ww==}
     engines: {node: '>= 12'}
+
+  constructs@10.8.1:
+    resolution: {integrity: sha512-98yGXYyhePqPYh3cYu8nzBERmAhC0DONe3UD03okK0nehZ7hYP4wgZuf02a04+uOWxnTJ5Rpp5m0GRNpwyLGGA==}
 
   conventional-changelog-angular@9.4.0:
     resolution: {integrity: sha512-HdxRxuS8bBXVIuo4V82gvSwAXT0vYQUizrjs/izmPg5JdDstr8v8I5hduGL3iQbG+o310dUDxC4+LetuS5hu9w==}
@@ -1172,6 +1191,10 @@ snapshots:
 
   callsites@3.1.0: {}
 
+  cdk8s@2.70.129(constructs@10.8.1):
+    dependencies:
+      constructs: 10.8.1
+
   character-entities-legacy@3.0.0: {}
 
   character-entities@2.0.2: {}
@@ -1187,6 +1210,8 @@ snapshots:
   commander@15.0.0: {}
 
   commander@8.3.0: {}
+
+  constructs@10.8.1: {}
 
   conventional-changelog-angular@9.4.0:
     dependencies:

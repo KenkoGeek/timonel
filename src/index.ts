@@ -28,3 +28,5 @@ export {
   serializeTemplates,
   type CompiledTemplateProgram,
 } from './compiler/templates/serialize.js';
+
+export { Voyage, Component, type ComponentOptions } from './contracts/voyage.js';
