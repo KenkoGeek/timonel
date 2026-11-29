@@ -3,6 +3,15 @@ import { Construct } from 'constructs';
 import { types } from 'node:util';
 import { ChartDefinition } from './chart.js';
 import { TimonelError } from './diagnostics.js';
+import {
+  Binding,
+  PortContract,
+  checkEndpoint,
+  type PortEndpoint,
+  type CompatibleInput,
+  type PortSensitivity,
+  type PortPresence,
+} from './ports.js';
 
 /** Native component definition. Resource ownership stays with the supplied chart. */
 export interface ComponentOptions {
@@ -12,6 +21,8 @@ export interface ComponentOptions {
   readonly chart: ChartDefinition;
   /** Existing cdk8s chart in a caller-owned App; omit for a metadata-only chart. */
   readonly resources?: Chart;
+  /** Declared input and output contracts, snapshotted at construction. */
+  readonly ports?: readonly PortContract[];
 }
 
 function invalid(): never {
@@ -34,11 +45,34 @@ function validateOptions(options: ComponentOptions): void {
   const prototype: unknown = Object.getPrototypeOf(options);
   if (prototype !== Object.prototype && prototype !== null) invalid();
   for (const key of Reflect.ownKeys(options)) {
-    if (key !== 'id' && key !== 'chart' && key !== 'resources') invalid();
+    if (key !== 'id' && key !== 'chart' && key !== 'resources' && key !== 'ports') invalid();
     const descriptor = Object.getOwnPropertyDescriptor(options, key);
     if (!descriptor?.enumerable || !Object.hasOwn(descriptor, 'value')) invalid();
   }
   if (!Object.hasOwn(options, 'id') || !Object.hasOwn(options, 'chart')) invalid();
+}
+
+function snapshotPorts(ports: readonly PortContract[]): readonly PortContract[] {
+  if (
+    !Array.isArray(ports) ||
+    types.isProxy(ports) ||
+    Object.getPrototypeOf(ports) !== Array.prototype ||
+    Reflect.ownKeys(ports).length !== ports.length + 1
+  )
+    invalid();
+  const result: PortContract[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < ports.length; i++) {
+    const descriptor = Object.getOwnPropertyDescriptor(ports, String(i));
+    if (!descriptor?.enumerable || !Object.hasOwn(descriptor, 'value')) invalid();
+    const port: unknown = descriptor.value;
+    if (!PortContract.is(port)) invalid();
+    const key = port.direction + ':' + port.name;
+    if (seen.has(key)) throw new TimonelError('PORT_DUPLICATE');
+    seen.add(key);
+    result.push(port);
+  }
+  return Object.freeze(result);
 }
 
 function validateResources(resources: Chart): void {
@@ -66,6 +100,8 @@ export class Component {
   readonly chart: ChartDefinition;
   /** The exact existing cdk8s chart, if supplied. */
   readonly resources: Chart | undefined;
+  /** Immutable declared port contracts. */
+  readonly ports: readonly PortContract[];
 
   /**
    * Associate a native chart definition with an existing resource chart.
@@ -84,7 +120,22 @@ export class Component {
     this.id = options.id;
     this.chart = options.chart;
     this.resources = resources;
+    this.ports = snapshotPorts(
+      Object.hasOwn(options, 'ports') && options.ports !== undefined ? options.ports : [],
+    );
     Object.freeze(this);
+  }
+
+  /**
+   * Obtain a typed endpoint for a port declared on this component.
+   * @param port - Exact immutable port contract declared at construction.
+   * @returns A frozen endpoint retaining the original literal port types.
+   * @throws TimonelError if the port is not declared by this component.
+   */
+  endpoint<P extends PortContract>(port: P): PortEndpoint<P> {
+    if (!PortContract.is(port) || !this.ports.includes(port))
+      throw new TimonelError('PORT_ENDPOINT_UNKNOWN');
+    return Object.freeze({ component: this, port });
   }
 
   /**
@@ -101,11 +152,12 @@ export class Component {
  * A named grouping of native components, without a synthetic construct scope.
  * @remarks Registration is explicit and preserves insertion order. A voyage
  * does not synthesize, reparent, create or deploy Kubernetes resources.
- * Binding resolution, graph ordering and environment overlays are later stages.
+ * Graph ordering, payload resolution and environment overlays are later stages.
  */
 export class Voyage {
   readonly #components = new Map<string, Component>();
   readonly #resourceCharts = new Set<Chart>();
+  readonly #bindings = new Map<string, Binding>();
 
   /** Stable voyage identity. */
   readonly name: string;
@@ -139,6 +191,57 @@ export class Voyage {
     this.#components.set(component.id, component);
     if (component.resources !== undefined) this.#resourceCharts.add(component.resources);
     return component;
+  }
+
+  /**
+   * Register a compatible output-to-input binding between declared ports.
+   * @param output - Endpoint on the registered producing component.
+   * @param input - Compatible endpoint on the registered consuming component.
+   * @returns Immutable binding metadata, without values or credentials.
+   * @throws TimonelError for unknown endpoints, incompatible contracts or a
+   * previously bound input. Rejected connections do not change the registry.
+   */
+  connect<T extends string, S extends PortSensitivity, P extends PortPresence>(
+    output: PortEndpoint<PortContract<T, 'output', S, P>>,
+    input: CompatibleInput<T, S, P>,
+  ): Binding {
+    for (const endpoint of [output, input]) {
+      checkEndpoint(endpoint);
+      if (
+        !Component.is(endpoint.component) ||
+        this.#components.get(endpoint.component.id) !== endpoint.component ||
+        !endpoint.component.ports.includes(endpoint.port)
+      )
+        throw new TimonelError('PORT_ENDPOINT_UNKNOWN');
+    }
+    const binding = Binding.create(
+      { componentId: output.component.id, port: output.port },
+      { componentId: input.component.id, port: input.port },
+    );
+    const key = binding.input.componentId + ':' + binding.input.port.name;
+    if (this.#bindings.has(key)) throw new TimonelError('PORT_INPUT_ALREADY_BOUND');
+    this.#bindings.set(key, binding);
+    return binding;
+  }
+
+  /** Return a frozen snapshot of registered bindings in insertion order. */
+  get bindings(): readonly Binding[] {
+    return Object.freeze(Array.from(this.#bindings.values()));
+  }
+
+  /** Validate that every declared required input has a registered binding. */
+  validateBindings(): void {
+    for (const component of this.#components.values()) {
+      for (const port of component.ports) {
+        if (
+          port.direction === 'input' &&
+          port.presence === 'required' &&
+          !this.#bindings.has(component.id + ':' + port.name)
+        ) {
+          throw new TimonelError('PORT_REQUIRED_INPUT_MISSING');
+        }
+      }
+    }
   }
 
   /**

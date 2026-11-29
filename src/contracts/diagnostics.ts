@@ -38,6 +38,46 @@ const definitions = {
     severity: 'error',
     message: 'A blocking finding prevents the requested operation.',
   },
+  PORT_DUPLICATE: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'Declare each port name only once per direction within a component.',
+  },
+  PORT_ENDPOINT_UNKNOWN: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'Connect only ports declared on components registered in this voyage.',
+  },
+  PORT_DIRECTION_MISMATCH: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'Connect an output to an input.',
+  },
+  PORT_TYPE_MISMATCH: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'Connect ports with matching semantic type identifiers.',
+  },
+  PORT_SENSITIVITY_MISMATCH: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'A secret output requires a secret input.',
+  },
+  PORT_PRESENCE_MISMATCH: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'An optional output cannot satisfy a required input.',
+  },
+  PORT_INPUT_ALREADY_BOUND: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'An input accepts only one producing output.',
+  },
+  PORT_REQUIRED_INPUT_MISSING: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'Connect every required input before compilation.',
+  },
   HELM_ENGINE_UNSUPPORTED: {
     outcome: 'blocked',
     severity: 'error',

@@ -30,3 +30,15 @@ export {
 } from './compiler/templates/serialize.js';
 
 export { Voyage, Component, type ComponentOptions } from './contracts/voyage.js';
+
+export {
+  PortContract,
+  Binding,
+  type BoundPort,
+  type CompatibleInput,
+  type PortOptions,
+  type PortEndpoint,
+  type PortDirection,
+  type PortSensitivity,
+  type PortPresence,
+} from './contracts/ports.js';
