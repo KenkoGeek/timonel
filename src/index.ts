@@ -101,3 +101,6 @@ export type { SupplementalSchemaEvidence } from './type-system/schema-model.js';
 
 export { compileChartFiles, type ChartFile } from './compiler/chart.js';
 export type { ImportedChartFile } from './compiler/imported-dependencies.js';
+
+export { CapabilityProfile, type CapabilityOptions } from './contracts/capabilities.js';
+export { compile, type CompileOptions, type CompiledChart } from './compiler/index.js';

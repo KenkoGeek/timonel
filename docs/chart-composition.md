@@ -121,8 +121,52 @@ When a dependency subtree needs schema or imported-value validation,
 and explicit configuration of imported charts with transitive dependencies
 remain fail-closed. Unconfigured opaque imports remain supported. Compiler
 traversal uses a depth limit of 128 and an occurrence limit of 10,000 for
-validated dependency trees. Explicit render capabilities and full effective
-values certification remain separate unfinished work.
+validated dependency trees. Full effective values certification remains
+separate unfinished work.
+
+## Explicit render capabilities
+
+Use the pure chart-file compiler with a declared client-side Helm profile:
+
+```ts
+import { CapabilityProfile, ChartDefinition, compile } from 'timonel';
+
+const chart = new ChartDefinition({
+  kind: 'application',
+  metadata: { name: 'example', version: '1.0.0' },
+  values: { count: 1 },
+});
+const capabilities = new CapabilityProfile({
+  kubeVersion: '1.35.0',
+  apiVersions: ['example.com/v1/Widget'],
+});
+const result = await compile(chart, { capabilities, overlay: { count: 2 } });
+const flags = result.capabilities.templateArgs();
+```
+
+The immutable profile binds the declared Kubernetes version (including
+supported SemVer suffixes), sorted unique additional API entries, and
+pinned Helm 4.3.2 release and source revision to a canonical SHA-256
+fingerprint. Additional entries augment Helm's built-in client-side API
+set; they do not replace it or prove a cluster supports those APIs.
+`templateArgs()` returns an argument vector for client-only Helm template
+execution, not a shell command or a cluster discovery operation. The
+engine adapter separately verifies the binary. Profiles are closed value
+objects: subclass construction and forged or proxied profiles are rejected;
+argument vectors and the profile class and prototype are frozen. This is
+not a sandbox for arbitrary JavaScript executing in the same process.
+
+`compile()` snapshots and validates the root overlay, returns sorted
+chart files in memory, and retains the profile without substituting
+render-time capabilities in the chart. Changing the profile changes its
+fingerprint, not the chart files. It does not synthesize cdk8s resources,
+publish a BuildArtifact, or implement the complete Voyage-level compile
+workflow; these remain separate integration stages.
+
+See the pinned
+[Helm capabilities implementation](https://github.com/helm/helm/blob/v4.3.2/pkg/chart/common/capabilities.go)
+and
+[client-side install behavior](https://github.com/helm/helm/blob/v4.3.2/pkg/action/install.go).
 
 The original compressed archive is preserved in the compiled chart file
 tree. Helm may reserialize dependencies when it packages a parent chart;
