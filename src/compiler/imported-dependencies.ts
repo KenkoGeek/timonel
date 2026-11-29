@@ -1,4 +1,6 @@
-import { ChartDefinition } from '../contracts/chart.js';
+import type { ChartDefinition } from '../contracts/chart.js';
+import type { ChartValues } from '../contracts/chart-values.js';
+import { validateAuthoredConfiguration } from './overlays.js';
 import { TimonelError } from '../contracts/diagnostics.js';
 import { ImportedChart } from '../importer/imported-chart.js';
 import type { ChartLock } from '../registry/lock.js';
@@ -24,67 +26,12 @@ export interface ImportedChartFile {
   readManifest(): Uint8Array | undefined;
 }
 
-function blocked(): never {
-  throw new TimonelError('CHART_IMPORTED_VALUES_BLOCKED');
-}
-
-/** Check the explicit configuration supported by this composition stage. */
-async function validateConfiguration(root: ChartDefinition): Promise<void> {
-  const imported = new Map<ChartDefinition, boolean>();
-  function containsExternal(chart: ChartDefinition): boolean {
-    const cached = imported.get(chart);
-    if (cached !== undefined) return cached;
-    const result = chart.dependencies.some(
-      (dep) =>
-        ImportedChart.is(dep.chart) ||
-        (ChartDefinition.is(dep.chart) && containsExternal(dep.chart)),
-    );
-    imported.set(chart, result);
-    return result;
-  }
-  const pending: { chart: ImportedChart; values: object }[] = [];
-  const checked = new Set<ChartDefinition>();
-  visitNativeCharts(root, (definition) => {
-    if (checked.has(definition) || !containsExternal(definition)) return;
-    checked.add(definition);
-    // Helm coalesces globals and ancestor overrides, and import-values can
-    // introduce values into sibling dependencies. Do not approximate that
-    // behavior until the overlay stage validates the effective inputs.
-    if (
-      Object.hasOwn(definition.values, 'global') ||
-      definition.dependencies.some((dep) => dep.importValues?.length)
-    )
-      blocked();
-    for (const dep of definition.dependencies) {
-      const name = ChartDefinition.is(dep.chart) ? dep.chart.metadata.name : dep.chart.source.name;
-      const identity = dep.alias ?? name;
-      if (!Object.hasOwn(definition.values, identity)) continue;
-      if (ChartDefinition.is(dep.chart)) {
-        if (containsExternal(dep.chart)) blocked();
-      } else {
-        const values = definition.values[identity];
-        if (
-          dep.chart.lock.dependencies.length ||
-          typeof values !== 'object' ||
-          values === null ||
-          Array.isArray(values)
-        )
-          blocked();
-        const chart = dep.chart;
-        pending.push({ chart, values });
-      }
-    }
-  });
-  for (const { chart, values } of pending) {
-    if (!(await chart.validate(values)).valid) blocked();
-  }
-}
-
 /** @internal Validate and materialize imported archive entries without IO to origins. */
 export async function importedDependencyFiles(
   root: ChartDefinition,
+  rootValues: ChartValues = root.values,
 ): Promise<readonly ImportedChartFile[]> {
-  await validateConfiguration(root);
+  await validateAuthoredConfiguration(root, rootValues);
   const files: ImportedChartFile[] = [];
   const checked = new Map<
     ImportedChart,

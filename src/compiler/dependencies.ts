@@ -1,6 +1,7 @@
 import { stringify } from 'yaml';
 import { ChartDefinition, type ChartDependency } from '../contracts/chart.js';
 import { TimonelError } from '../contracts/diagnostics.js';
+import type { ChartValues } from '../contracts/chart-values.js';
 import { ImportedChart } from '../importer/imported-chart.js';
 
 /** One generated chart file; relative path is rooted at the chart directory. */
@@ -78,11 +79,14 @@ export function visitNativeCharts(
  *
  * @param chart - Root native chart definition.
  * @returns Immutable files, including each distinct native child per parent.
+ * @throws TimonelError for mixed or schema-bound definitions; use the asynchronous file compiler.
  * @remarks No disk writes, cluster access, fetching, or template evaluation.
  * Resource emission and packaging are separate compiler stages.
  */
 export function compileChartDefinitions(chart: ChartDefinition): readonly NativeChartFile[] {
   visitNativeCharts(chart, (definition) => {
+    if (definition.valuesSchema !== undefined)
+      throw new TimonelError('CHART_SCHEMA_VALIDATION_REQUIRED');
     if (definition.dependencies.some((dependency) => ImportedChart.is(dependency.chart)))
       throw new TimonelError('CHART_MIXED_FILES_REQUIRED');
   });
@@ -90,7 +94,10 @@ export function compileChartDefinitions(chart: ChartDefinition): readonly Native
 }
 
 /** @internal Serialize native metadata for both native-only and mixed trees. */
-export function compileChartMetadata(chart: ChartDefinition): readonly NativeChartFile[] {
+export function compileChartMetadata(
+  chart: ChartDefinition,
+  rootValues: ChartValues = chart.values,
+): readonly NativeChartFile[] {
   const files: NativeChartFile[] = [];
   visitNativeCharts(chart, (definition, directory) => {
     files.push(
@@ -105,7 +112,10 @@ export function compileChartMetadata(chart: ChartDefinition): readonly NativeCha
             : {}),
         }),
       }),
-      Object.freeze({ path: directory + 'values.yaml', content: serialize(definition.values) }),
+      Object.freeze({
+        path: directory + 'values.yaml',
+        content: serialize(directory === '' ? rootValues : definition.values),
+      }),
     );
   });
   return Object.freeze(files);

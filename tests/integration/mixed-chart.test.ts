@@ -7,6 +7,8 @@ import test from 'node:test';
 import { parseAllDocuments, stringify } from 'yaml';
 import {
   ChartDefinition,
+  ValueSchema,
+  TimonelError,
   compileChartFiles,
   compileTemplateProgram,
   importChart,
@@ -107,7 +109,8 @@ test('Helm 4.3.2 renders and packages a three-level native and external tree', a
     'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: {{ .Chart.Name | quote }}\ndata:\n' +
       '  appVersion: {{ .Chart.AppVersion | quote }}\n  count: {{ .Values.count | quote }}\n' +
       '  enabled: {{ .Values.enabled | quote }}\n  label: {{ .Values.label | quote }}\n' +
-      '  workers: {{ .Values.workers | toJson | quote }}\n',
+      '  workers: {{ .Values.workers | toJson | quote }}\n' +
+      '  globals: {{ .Values.global | toJson | quote }}\n',
   );
   assert.match(run('lint', external, '--strict'), /0 chart\(s\) failed/);
   run('package', external, '--destination', dir);
@@ -125,7 +128,11 @@ test('Helm 4.3.2 renders and packages a three-level native and external tree', a
   const platform = new ChartDefinition({
     kind: 'application',
     metadata: { name: 'platform', version: '1.0.0' },
-    values: { primary: defaults, secondary: { enabled: false } },
+    values: {
+      primary: { ...defaults, global: { team: 'child' } },
+      secondary: { enabled: false },
+      global: { team: 'platform' },
+    },
     dependencies: [
       { chart: replay, alias: 'primary', conditions: ['primary.enabled'] },
       { chart: replay, alias: 'secondary', conditions: ['secondary.enabled'] },
@@ -135,6 +142,47 @@ test('Helm 4.3.2 renders and packages a three-level native and external tree', a
     kind: 'umbrella',
     metadata: { name: 'fleet', version: '4.0.0' },
     dependencies: [{ chart: platform }],
+    valuesSchema: ValueSchema.read(
+      Buffer.from(
+        JSON.stringify({
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            platform: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                primary: {
+                  type: 'object',
+                  additionalProperties: false,
+                  properties: {
+                    count: { type: 'integer', minimum: 0 },
+                    label: { type: 'string' },
+                    workers: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        additionalProperties: false,
+                        properties: {
+                          name: { type: 'string' },
+                          queues: { type: 'array', items: { type: 'string' } },
+                        },
+                      },
+                    },
+                  },
+                },
+                secondary: {
+                  type: 'object',
+                  additionalProperties: false,
+                  properties: { enabled: { type: 'boolean' } },
+                },
+              },
+            },
+            global: { type: 'object', additionalProperties: { type: 'string' } },
+          },
+        }),
+      ),
+    ),
   });
   const v = valuesRef<{ primary: ProbeValues }>().field('primary');
   const program = compileTemplateProgram([
@@ -192,6 +240,7 @@ test('Helm 4.3.2 renders and packages a three-level native and external tree', a
       enabled: 'true',
       label: '00123',
       workers: JSON.stringify(defaults.workers),
+      globals: JSON.stringify({ team: 'platform' }),
     },
   });
   assert.deepEqual(rendered.get('native-probe'), {
@@ -258,6 +307,59 @@ test('Helm 4.3.2 renders and packages a three-level native and external tree', a
   assert.deepEqual(
     resources(run('template', 'fixture', secondPackage, '--dry-run=client')),
     rendered,
+  );
+  const overlay = {
+    platform: {
+      primary: { count: 7, label: 'release', workers: [{ name: 'new', queues: [] }] },
+      secondary: { enabled: true },
+    },
+    global: { region: 'eu-west', team: 'ops' },
+  };
+  await assert.rejects(
+    composeMixedChart(root, emit, { platform: { primary: { count: -1 } } }),
+    (error: unknown) =>
+      error instanceof TimonelError && error.diagnostic.code === 'CHART_NATIVE_VALUES_BLOCKED',
+  );
+  const overlaid = await composeMixedChart(root, emit, overlay);
+  const overlayDir = join(dir, 'overlay', 'fleet');
+  for (const file of overlaid) {
+    const target = join(overlayDir, file.path);
+    await mkdir(dirname(target), { recursive: true });
+    if (file.path.endsWith('Chart.yaml'))
+      await mkdir(join(dirname(target), 'templates'), { recursive: true });
+    await writeFile(target, 'read' in file ? file.read() : file.content);
+    if (file.path !== 'values.yaml') {
+      assert.deepEqual(await readFile(target), await readFile(join(chartDir, file.path)));
+    }
+  }
+  assert.match(run('lint', overlayDir, '--strict', '--with-subcharts'), /0 chart\(s\) failed/);
+  const overlayFile = join(dir, 'reference-values.yaml');
+  await writeFile(overlayFile, stringify(overlay));
+  const expected = resources(
+    run('template', 'fixture', chartDir, '--dry-run=client', '-f', overlayFile),
+  );
+  const actual = resources(run('template', 'fixture', overlayDir, '--dry-run=client'));
+  assert.deepEqual(actual, expected);
+  assert.deepEqual([...actual.keys()].sort(), ['native-probe', 'primary', 'secondary']);
+  assert.deepEqual(actual.get('primary'), {
+    apiVersion: 'v1',
+    kind: 'ConfigMap',
+    metadata: { name: 'primary' },
+    data: {
+      appVersion: '00123',
+      count: '7',
+      enabled: 'true',
+      label: 'release',
+      workers: JSON.stringify(overlay.platform.primary.workers),
+      globals: JSON.stringify({ region: 'eu-west', team: 'ops' }),
+    },
+  });
+  run('package', overlayDir, '--destination', join(dir, 'overlay'));
+  assert.deepEqual(
+    resources(
+      run('template', 'fixture', join(dir, 'overlay', 'fleet-4.0.0.tgz'), '--dry-run=client'),
+    ),
+    actual,
   );
   const firstPackageBytes = await readFile(join(dir, 'fleet-4.0.0.tgz'));
   const secondPackageBytes = await readFile(secondPackage);

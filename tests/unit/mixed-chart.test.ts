@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
+import { parse } from 'yaml';
 import {
   ChartCache,
   ChartDefinition,
@@ -11,6 +12,7 @@ import {
   ResolvedChartSource,
   SupplementalContract,
   TimonelError,
+  ValueSchema,
   compileChartDefinitions,
   compileChartFiles,
   importChart,
@@ -161,7 +163,7 @@ test('rejects mixed name and alias collisions and forged imported dependencies',
   );
 });
 
-test('blocks unknown values, invalid types, globals and ancestor overrides', async (t) => {
+test('blocks unknown values, invalid types and unsupported inherited configuration', async (t) => {
   const { imported } = await fixture(t);
   for (const values of [
     { worker: { count: -1 } },
@@ -176,8 +178,9 @@ test('blocks unknown values, invalid types, globals and ancestor overrides', asy
     );
   }
   const nested = chart([{ chart: imported }], {}, 'platform');
+  await compileChartFiles(chart([{ chart: nested }], { platform: { worker: { count: 2 } } }));
   await assert.rejects(
-    compileChartFiles(chart([{ chart: nested }], { platform: { worker: { count: 2 } } })),
+    compileChartFiles(chart([{ chart: nested }], { platform: { worker: { count: -2 } } })),
     code('CHART_IMPORTED_VALUES_BLOCKED'),
   );
   await assert.rejects(
@@ -215,4 +218,216 @@ test('rejects excessively deep native ancestry before assembling external archiv
     root = chart([{ chart: root }], {}, 'depth-' + index);
   }
   await assert.rejects(compileChartFiles(root), code('INVALID_INPUT'));
+});
+
+test('merges environment overlays without mutating native defaults or imported bytes', async (t) => {
+  const { imported, bytes, manifest, lock } = await fixture(t, {
+    ...schema,
+    properties: {
+      ...schema.properties,
+      global: {
+        type: 'object',
+        properties: { region: { type: 'string' }, team: { type: 'string' } },
+        additionalProperties: false,
+      },
+    },
+  });
+  const native = chart(
+    [
+      { chart: imported, alias: 'primary' },
+      { chart: imported, alias: 'secondary' },
+    ],
+    {
+      primary: { count: 1, enabled: true },
+      secondary: { enabled: false },
+      global: { team: 'ops' },
+    },
+    'platform',
+  );
+  const root = chart(
+    [
+      { chart: native, alias: 'eu' },
+      { chart: native, alias: 'us' },
+    ],
+    {
+      eu: { primary: { count: 3 } },
+      global: { region: 'old' },
+      labels: { a: 'keep' },
+      queue: [1, 2],
+    },
+  );
+  const overlay = {
+    eu: { primary: { count: 0, enabled: false } },
+    us: { secondary: { enabled: true } },
+    global: { region: 'eu-west' },
+    labels: { b: 'new' },
+    queue: [],
+  };
+  const files = await compileChartFiles(root, overlay);
+  const values = files.find((file) => file.path === 'values.yaml');
+  assert.ok(values && 'content' in values);
+  assert.deepEqual(parse(values.content), {
+    eu: { primary: { count: 0, enabled: false } },
+    us: { secondary: { enabled: true } },
+    global: { region: 'eu-west' },
+    labels: { a: 'keep', b: 'new' },
+    queue: [],
+  });
+  const nested = files.find((file) => file.path === 'charts/platform/values.yaml');
+  assert.ok(nested && 'content' in nested);
+  assert.deepEqual(parse(nested.content), native.values);
+  assert.deepEqual(root.values.global, { region: 'old' });
+  assert.deepEqual(root.values.eu, { primary: { count: 3 } });
+  const archive = files.find((file) => 'read' in file);
+  assert.ok(archive && 'read' in archive);
+  assert.deepEqual(archive.read(), bytes);
+  assert.deepEqual(archive.readManifest(), manifest);
+  assert.equal(archive.lock.serialize(), lock.serialize());
+  const snapshot = (file: ChartFile) =>
+    'read' in file
+      ? {
+          path: file.path,
+          bytes: file.read(),
+          manifest: file.readManifest(),
+          lock: file.lock.serialize(),
+          schema: file.schema,
+        }
+      : file;
+  assert.deepEqual((await compileChartFiles(root, overlay)).map(snapshot), files.map(snapshot));
+  for (const invalid of [
+    { us: { secondary: { enabled: 'yes' } } },
+    { eu: { primary: { count: -1 } } },
+    { eu: { primary: null } },
+    { global: { region: 123 } },
+    { global: { team: { nested: true } } },
+    { global: { unknown: true } },
+  ]) {
+    await assert.rejects(compileChartFiles(root, invalid), code('CHART_IMPORTED_VALUES_BLOCKED'));
+  }
+});
+
+test('validates merged root and native alias inputs against an explicit schema without a synchronous bypass', async () => {
+  const valuesSchema = ValueSchema.read(
+    Buffer.from(
+      JSON.stringify({
+        type: 'object',
+        required: ['count'],
+        properties: { count: { type: 'integer', minimum: 0 } },
+        additionalProperties: false,
+      }),
+    ),
+  );
+  const root = new ChartDefinition({
+    kind: 'application',
+    metadata: { name: 'schema-root', version: '1.0.0' },
+    values: { count: 1 },
+    valuesSchema,
+  });
+  assert.equal(root.valuesSchema, valuesSchema);
+  assert.equal((await root.validate()).valid, true);
+  assert.equal((await root.validate({ count: -1 })).valid, false);
+  assert.equal((await root.validate()).provenance, valuesSchema.provenance);
+  const files = await compileChartFiles(root, { count: 0 });
+  const values = files.find((file) => file.path === 'values.yaml');
+  assert.ok(values && 'content' in values);
+  assert.deepEqual(parse(values.content), { count: 0 });
+  for (const invalid of [{ count: -1 }, { count: '0' }, { extra: true }]) {
+    await assert.rejects(compileChartFiles(root, invalid), code('CHART_NATIVE_VALUES_BLOCKED'));
+    let emitted = false;
+    await assert.rejects(
+      composeMixedChart(
+        root,
+        () => {
+          emitted = true;
+          return [];
+        },
+        invalid,
+      ),
+      code('CHART_NATIVE_VALUES_BLOCKED'),
+    );
+    assert.equal(emitted, false);
+  }
+  assert.throws(() => compileChartDefinitions(root), code('CHART_SCHEMA_VALIDATION_REQUIRED'));
+  const parent = chart([
+    { chart: root, alias: 'primary' },
+    { chart: root, alias: 'secondary' },
+  ]);
+  await compileChartFiles(parent, { primary: { count: 0 }, secondary: { count: 2 } });
+  await assert.rejects(
+    compileChartFiles(parent, { secondary: { count: -1 } }),
+    code('CHART_NATIVE_VALUES_BLOCKED'),
+  );
+  assert.throws(() => compileChartDefinitions(parent), code('CHART_SCHEMA_VALIDATION_REQUIRED'));
+  assert.throws(() => chart([]).validate(), code('VALUE_SCHEMA_UNKNOWN'));
+  assert.throws(
+    () =>
+      new ChartDefinition({
+        kind: 'application',
+        metadata: { name: 'missing-schema', version: '1.0.0' },
+        valuesSchema: ValueSchema.read(),
+      }),
+    code('VALUE_SCHEMA_INVALID'),
+  );
+  const incomplete = new ChartDefinition({
+    kind: 'application',
+    metadata: { name: 'unknown-schema', version: '1.0.0' },
+    valuesSchema: ValueSchema.read(Buffer.from('{"type":"object","properties":{"opaque":true}}')),
+    values: { opaque: 'unknown' },
+  });
+  await assert.rejects(compileChartFiles(incomplete), code('CHART_NATIVE_VALUES_BLOCKED'));
+  class Override extends ChartDefinition {
+    override validate() {
+      return root.validate();
+    }
+  }
+  const subclass = new Override({
+    kind: 'application',
+    metadata: { name: 'override', version: '1.0.0' },
+    values: { count: -1 },
+    valuesSchema,
+  });
+  await assert.rejects(compileChartFiles(subclass), code('CHART_NATIVE_VALUES_BLOCKED'));
+});
+
+test('validates inherited globals using parent precedence and preserves child-only nested keys', async (t) => {
+  const { imported } = await fixture(t, {
+    ...schema,
+    properties: {
+      ...schema.properties,
+      global: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['team', 'labels'],
+        properties: {
+          team: { type: 'string', const: 'parent' },
+          labels: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['region', 'local'],
+            properties: {
+              region: { type: 'string', const: 'eu' },
+              local: { type: 'string', const: 'keep' },
+            },
+          },
+        },
+      },
+    },
+  });
+  const nested = chart(
+    [{ chart: imported, alias: 'primary' }],
+    {
+      primary: { global: { team: 'child', labels: { region: 'child', local: 'keep' } } },
+    },
+    'platform',
+  );
+  const root = chart([{ chart: nested }], { global: { team: 'parent', labels: { region: 'eu' } } });
+  await compileChartFiles(root);
+  await assert.rejects(
+    compileChartFiles(root, { global: { team: 'wrong' } }),
+    code('CHART_IMPORTED_VALUES_BLOCKED'),
+  );
+  await assert.rejects(
+    compileChartFiles(root, { global: { labels: 'conflict' } }),
+    code('CHART_IMPORTED_VALUES_BLOCKED'),
+  );
 });

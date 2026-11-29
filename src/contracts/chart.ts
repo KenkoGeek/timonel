@@ -3,6 +3,9 @@ import { types } from 'node:util';
 import { snapshotValues, type ChartValues } from './chart-values.js';
 import { TimonelError } from './diagnostics.js';
 import { ImportedChart } from '../importer/imported-chart.js';
+import { ValueSchema } from '../type-system/schema.js';
+import { validateValues } from '../type-system/validate.js';
+import type { ValuesValidationReport } from '../type-system/validation-model.js';
 
 /** Authoring role; Helm represents umbrella charts as applications. */
 export type ChartKind = 'application' | 'library' | 'umbrella';
@@ -90,6 +93,9 @@ export interface ChartOptions {
   readonly metadata: ChartMetadata;
   /** Default values, including optional global and tags mappings. */
   readonly values?: ChartValues;
+  /** Optional admitted schema for compile-time validation of authored values.
+   * Helm runtime schema file packaging is a separate compiler stage. */
+  readonly valuesSchema?: ValueSchema;
   /** Native and verified external dependencies in Helm evaluation order. */
   readonly dependencies?: readonly ChartDependency[];
 }
@@ -303,6 +309,8 @@ export class ChartDefinition {
   readonly metadata: ChartMetadata;
   /** Deeply frozen defaults. */
   readonly values: ChartValues;
+  /** Explicit compile-time values contract, when supplied by the author. */
+  readonly valuesSchema: ValueSchema | undefined;
   /** Ordered native and imported dependencies. */
   readonly dependencies: readonly ChartDependency[];
 
@@ -317,6 +325,18 @@ export class ChartDefinition {
   }
 
   /**
+   * Validate authored values against the explicit compile-time schema.
+   * @param values - Values to validate, defaults when omitted.
+   * @returns Diagnostic report including schema provenance.
+   * @throws TimonelError if no values schema was declared.
+   * @remarks No Helm default coalescing or template evaluation.
+   */
+  validate(values: ChartValues = this.values): Promise<ValuesValidationReport> {
+    if (this.valuesSchema === undefined) throw new TimonelError('VALUE_SCHEMA_UNKNOWN');
+    return validateValues(this.valuesSchema, values);
+  }
+
+  /**
    * @param options - Chart role, metadata, default values and dependencies.
    * @throws TimonelError for invalid metadata or duplicate dependency identity.
    */
@@ -328,6 +348,10 @@ export class ChartDefinition {
     this.kind = options.kind;
     this.metadata = metadataSnapshot(options.metadata);
     this.values = snapshotValues(options.values === undefined ? {} : options.values);
+    const schema = Object.hasOwn(options, 'valuesSchema') ? options.valuesSchema : undefined;
+    if (schema !== undefined && (!ValueSchema.is(schema) || schema.provenance.kind === 'missing'))
+      throw new TimonelError('VALUE_SCHEMA_INVALID');
+    this.valuesSchema = schema;
     const dependencies: ChartDependency[] = [];
     const names = new Set<string>();
     const children = new Map<string, ChartDefinition | ImportedChart>();

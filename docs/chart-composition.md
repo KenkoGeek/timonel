@@ -62,12 +62,67 @@ and rejects mixed trees rather than returning an incomplete chart.
 
 Explicit imported values must satisfy the admitted schema or supplemental
 contract. Unconfigured opaque imports may have incomplete schema coverage.
-At this stage, global values, import-values, ancestor overrides affecting
-imported charts, and explicit configuration of imported charts with nested
-dependencies are rejected rather than approximating Helm coalescing.
-The effective overlay stage must resolve those cases. The existing
-`ChartValues` mapping does not statically enforce the imported schema;
-use generated values types plus runtime validation.
+
+## Environment overlays and authored values contracts
+
+Pass an optional values mapping as the second argument to
+`compileChartFiles(root, overlay)`. The overlay is a compile-time input:
+higher-priority maps merge recursively, and arrays and scalars replace.
+Only the root values file changes; native child defaults and opaque archives
+remain unchanged. Neither the caller's values nor the chart are mutated.
+
+Validation visits each logical dependency occurrence (including aliases)
+separately. Higher-level globals take precedence over compatible child
+globals; nested tables merge while retaining child-only keys. This follows
+[Helm 4.3.2 coalesceGlobals](https://github.com/helm/helm/blob/v4.3.2/pkg/chart/common/util/coalesce.go).
+Conflicting table/scalar globals are rejected instead of being silently
+skipped. Validation runs before metadata serialization or template emission.
+The asynchronous compiler returns files in memory; it never writes them
+to disk.
+
+Native definitions may also declare an admitted `ValueSchema` for their
+authored values. For example:
+
+```ts
+import { ChartDefinition, ValueSchema, compileChartFiles } from 'timonel';
+
+const valuesSchema = ValueSchema.read(
+  Buffer.from(
+    '{"type":"object","required":["count"],"properties":{"count":{"type":"integer","minimum":0}},"additionalProperties":false}',
+  ),
+);
+const root = new ChartDefinition({
+  kind: 'application',
+  metadata: { name: 'example', version: '1.0.0' },
+  values: { count: 1 },
+  valuesSchema,
+});
+
+const report = await root.validate({ count: 0 });
+const files = await compileChartFiles(root, { count: 0 });
+```
+
+`validate()` checks the supplied mapping (defaults when omitted) and
+returns the schema validation report; without a declared schema it throws
+`VALUE_SCHEMA_UNKNOWN`. The asynchronous file compiler rejects invalid
+native values with `CHART_NATIVE_VALUES_BLOCKED`, even in a native-only
+tree. The synchronous definition compiler rejects schema-bound definitions
+with `CHART_SCHEMA_VALIDATION_REQUIRED` rather than bypassing validation.
+
+These are authoring-time contracts, not a complete implementation of Helm
+effective values. The supplied schema validates authored mappings, not
+automatically coalesced upstream defaults or values introduced at deploy
+time. It is not yet emitted as a native `values.schema.json` artifact.
+The `ChartValues` mapping does not statically enforce schema-specific
+properties; use generated values types and runtime validation.
+
+When a dependency subtree needs schema or imported-value validation,
+`import-values`, unsupported null overrides in inherited configuration,
+and explicit configuration of imported charts with transitive dependencies
+remain fail-closed. Unconfigured opaque imports remain supported. Compiler
+traversal uses a depth limit of 128 and an occurrence limit of 10,000 for
+validated dependency trees. Explicit render capabilities and full effective
+values certification remain separate unfinished work.
 
 The original compressed archive is preserved in the compiled chart file
 tree. Helm may reserialize dependencies when it packages a parent chart;

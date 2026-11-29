@@ -1,6 +1,8 @@
 import { types } from 'node:util';
 import { type ChartDefinition } from '../contracts/chart.js';
 import { TimonelError } from '../contracts/diagnostics.js';
+import type { ChartValues } from '../contracts/chart-values.js';
+import { overlayRoot } from './overlays.js';
 import {
   compileChartDefinitions,
   compileChartMetadata,
@@ -128,13 +130,22 @@ function assembleTemplates(
 /**
  * Compile metadata, defaults and opaque dependencies as binary-aware chart files.
  * @param root - Validated native chart definition, optionally with imported dependencies.
+ * @param overlay - Optional compile-time root values overlay; maps merge and arrays/scalars replace.
  * @returns Immutable sorted files with original external archive bytes and locks.
+ * @throws TimonelError if a declared native schema or imported values contract rejects
+ * the authored configuration, or if validation requires unsupported coalescing.
  * @remarks No acquisition, template evaluation or filesystem publication. Native
- * template lowering is separate. Unsupported imported configuration is blocked.
+ * template lowering is separate. Native schemas validate authored values only;
+ * runtime schema packaging and full effective Helm values validation are separate.
  */
-export async function compileChartFiles(root: ChartDefinition): Promise<readonly ChartFile[]> {
-  const metadata = compileChartMetadata(root);
-  return sortMixed([...metadata, ...(await importedDependencyFiles(root))]);
+export async function compileChartFiles(
+  root: ChartDefinition,
+  overlay?: ChartValues,
+): Promise<readonly ChartFile[]> {
+  const values = overlayRoot(root, overlay);
+  const imported = await importedDependencyFiles(root, values);
+  const metadata = compileChartMetadata(root, values);
+  return sortMixed([...metadata, ...imported]);
 }
 
 function sortMixed(files: ChartFile[]): readonly ChartFile[] {
@@ -156,9 +167,11 @@ function sortMixed(files: ChartFile[]): readonly ChartFile[] {
 export async function composeMixedChart(
   root: ChartDefinition,
   emit: NativeTemplateEmitter,
+  overlay?: ChartValues,
 ): Promise<readonly ChartFile[]> {
   if (typeof emit !== 'function') invalid();
-  const metadata = compileChartMetadata(root);
-  const imported = await importedDependencyFiles(root);
+  const values = overlayRoot(root, overlay);
+  const imported = await importedDependencyFiles(root, values);
+  const metadata = compileChartMetadata(root, values);
   return sortMixed([...assembleTemplates(root, emit, metadata), ...imported]);
 }

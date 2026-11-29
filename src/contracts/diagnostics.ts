@@ -164,6 +164,16 @@ const definitions = {
     severity: 'error',
     message: 'Mixed chart dependencies require the binary-aware chart file compiler.',
   },
+  CHART_SCHEMA_VALIDATION_REQUIRED: {
+    outcome: 'invalid-input',
+    severity: 'error',
+    message: 'Schema-bound native charts require the asynchronous chart file compiler.',
+  },
+  CHART_NATIVE_VALUES_BLOCKED: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'Native chart values lack supported and validated configuration evidence.',
+  },
   CHART_IMPORTED_VALUES_BLOCKED: {
     outcome: 'blocked',
     severity: 'error',
