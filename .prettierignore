@@ -14,3 +14,7 @@ coverage/
 .github/workflows/*.yaml
 pipelines/.venv/
 .tmp/
+
+# Byte-exact golden declarations owned by the Timonel generator.
+# Schema tests verify their contents and digests; consumers typecheck them.
+tests/fixtures/importer/values-types/*.d.ts

@@ -34,3 +34,19 @@ generator. The consumer must compile the generated declarations.
 
 See [TypeScript object types](https://www.typescriptlang.org/docs/handbook/2/objects.html)
 and [everyday types](https://www.typescriptlang.org/docs/handbook/2/everyday-types.html).
+
+## Imported values certification fixtures
+
+The fixtures under tests/fixtures/importer/values-types cover supported,
+partially supported, missing and supplemented schemas. The corresponding
+consumer in tests/types/imported-values.ts compiles against byte-exact
+generated declarations. Schema tests regenerate and compare all four
+artifacts and their SHA-256 digests, then exercise representative runtime
+acceptance and rejection cases.
+
+Prettier excludes only these generated declaration fixtures because
+reformatting would change the evidence bytes. The schema JSON inputs,
+handwritten tests and implementation remain subject to formatting.
+The generated declarations remain subject to TypeScript compilation
+and linting. Regenerate them when intentionally changing the generator,
+rather than editing the expected output manually.

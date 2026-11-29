@@ -223,3 +223,71 @@ test('reads a pinned chart schema through the verified offline cache', async (t)
     'missing',
   );
 });
+
+test('certifies imported declaration fixtures against the actual schema reader and generator', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { generateValuesTypes, SupplementalContract, applySupplementalContracts, validateValues } =
+    await import('timonel');
+  const location = new URL('../fixtures/importer/values-types/', import.meta.url);
+  const supported = ValueSchema.read(await readFile(new URL('supported.json', location)));
+  const partial = ValueSchema.read(await readFile(new URL('partial.json', location)));
+  const missing = ValueSchema.read();
+  const contracted = applySupplementalContracts(partial, [
+    SupplementalContract.read('/properties/future', Buffer.from('{"type":"boolean"}')),
+  ]);
+  const variants = [
+    ['supported', supported, true],
+    ['partial', partial, false],
+    ['missing', missing, false],
+    ['contracted', contracted, false],
+  ] as const;
+  for (const [name, schema, complete] of variants) {
+    const generated = generateValuesTypes(schema);
+    const expected = await readFile(new URL(name + '.d.ts', location), 'utf8');
+    assert.equal(generated.declaration, expected, name);
+    assert.equal(generated.complete, complete, name);
+    assert.equal(generated.digest, sha256(expected));
+  }
+  assert.deepEqual(
+    partial.unknownRegions.map((region) => region.reason),
+    ['external-reference', 'unconstrained', 'unsupported-keyword'],
+  );
+  const values = {
+    enabled: false,
+    replicas: 0,
+    mode: 'safe',
+    endpoints: [{ name: 'api', port: 8080 }],
+    labels: { team: 'infra' },
+    target: null,
+  };
+  assert.equal((await validateValues(supported, values)).valid, true);
+  for (const invalid of [
+    { ...values, mode: 'other' },
+    { ...values, labels: { team: 1 } },
+    { ...values, note: undefined },
+    { enabled: true },
+  ]) {
+    assert.equal((await validateValues(supported, invalid)).valid, false);
+  }
+  assert.equal((await validateValues(supported, { ...values, replicas: 11 })).valid, false);
+  assert.equal(
+    (await validateValues(supported, { ...values, endpoints: [{ name: 'api', port: '8080' }] }))
+      .valid,
+    false,
+  );
+  assert.equal((await validateValues(partial, { enabled: true })).valid, true);
+  for (const unknown of [{ external: 'value' }, { unsupported: 'value' }]) {
+    assert.equal((await validateValues(partial, { enabled: true, ...unknown })).outcome, 'blocked');
+  }
+  assert.equal(
+    (await validateValues(partial, { enabled: true, future: false })).outcome,
+    'blocked',
+  );
+  assert.equal((await validateValues(missing, {})).outcome, 'blocked');
+  assert.equal((await validateValues(contracted, { enabled: true, future: false })).valid, true);
+  assert.equal((await validateValues(contracted, { enabled: true, future: 'false' })).valid, false);
+  assert.equal(
+    (await validateValues(contracted, { enabled: true, external: 'value' })).outcome,
+    'blocked',
+  );
+});
