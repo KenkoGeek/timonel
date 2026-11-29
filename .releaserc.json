@@ -1,5 +1,6 @@
 {
   "branches": ["main"],
+  "repositoryUrl": "git@github.com:KenkoGeek/timonel.git",
   "plugins": [
     [
       "@semantic-release/commit-analyzer",

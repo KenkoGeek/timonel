@@ -11,6 +11,7 @@
 [![Node.js][node-badge]][node-url]
 [![TypeScript][ts-badge]][ts-url]
 [![Maintained by KenkoGeek][maintained-badge]][maintained-url]
+[![Buy Me a Coffee][coffee-badge]][coffee-url]
 
 **Timonel** is a TypeScript library for generating complete Helm charts programmatically on top of
 cdk8s and cdk8s-plus. Kubernetes resources stay typed in application code while Timonel handles
@@ -595,3 +596,5 @@ MIT
 [ci-url]: https://github.com/KenkoGeek/timonel/actions/workflows/ci.yml
 [codeql-badge]: https://github.com/KenkoGeek/timonel/actions/workflows/codeql.yml/badge.svg
 [codeql-url]: https://github.com/KenkoGeek/timonel/actions/workflows/codeql.yml
+[coffee-badge]: https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=000
+[coffee-url]: https://buymeacoffee.com/kenkogeek
