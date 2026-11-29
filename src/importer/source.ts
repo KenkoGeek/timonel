@@ -146,7 +146,8 @@ function optionalDigest(value: unknown): ContentDigest | undefined {
   return value;
 }
 
-function snapshotSource(value: ChartSource): ChartSource {
+/** @internal Validate and snapshot a source reference before acquisition. */
+export function snapshotSource(value: ChartSource): ChartSource {
   if (
     !record(value, [
       'kind',

@@ -38,6 +38,26 @@ const definitions = {
     severity: 'error',
     message: 'A blocking finding prevents the requested operation.',
   },
+  CHART_ARCHIVE_UNSAFE: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'The chart archive contains invalid or unsafe entries.',
+  },
+  CHART_ARCHIVE_LIMIT: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'The chart archive exceeds an admission limit.',
+  },
+  CHART_ACQUISITION_FAILED: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'The chart could not be acquired and validated.',
+  },
+  CHART_NETWORK_NOT_AUTHORIZED: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'Remote chart acquisition requires explicit network authorization.',
+  },
   CHART_SOURCE_NOT_FOUND: {
     outcome: 'blocked',
     severity: 'error',
