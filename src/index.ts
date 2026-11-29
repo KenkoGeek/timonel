@@ -71,3 +71,5 @@ export type {
   SchemaConstraints,
   SchemaNode,
 } from './type-system/schema-model.js';
+
+export { generateValuesTypes, type GeneratedValuesTypes } from './type-system/generator.js';
