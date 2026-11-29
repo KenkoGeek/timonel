@@ -1,17 +1,35 @@
 import assert from 'node:assert/strict';
-import { link, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import {
+  link,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  symlink,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import test from 'node:test';
 import { parseAllDocuments, stringify } from 'yaml';
 import { gzipSync } from 'node:zlib';
-import { TimonelError, ResolvedChartSource, importChart, type DiagnosticCode } from 'timonel';
+import {
+  TimonelError,
+  ResolvedChartSource,
+  importChart,
+  generateTypes,
+  type DiagnosticCode,
+} from 'timonel';
 import { HelmEngine } from '../../dist/integrations/helm/engine.js';
 import { acquireLocalChart, acquireRemoteChart } from '../../dist/integrations/helm/acquire.js';
 import { sha256 } from '../../dist/compiler/digest.js';
 import { chartArchive, chartMetadata } from '../fixtures/importer/archive.ts';
 import { ARCHIVE_LIMITS } from '../../dist/importer/archive.js';
 import { httpsFixture } from '../fixtures/importer/https.ts';
+import { importCertificationFixture } from '../fixtures/importer/certification.ts';
 
 function code(expected: DiagnosticCode) {
   return (error: unknown) => error instanceof TimonelError && error.diagnostic.code === expected;
@@ -273,4 +291,153 @@ test('authenticated repository rejects a validly pinned unsafe archive and a sub
   const chart = await importChart({ ...ref, digest: sha256(good) }, options);
   assert.deepEqual(chart.readArchive(), good);
   assert.equal(downloads, 3);
+});
+
+test('certifies identical Helm chart bytes across local, HTTPS and OCI imports and offline replay', async (t) => {
+  const {
+    executable,
+    engine,
+    dir,
+    cacheRoot,
+    chartDir,
+    schema,
+    declaration,
+    values,
+    env,
+    filename,
+    path,
+    archive,
+    archiveDigest,
+    manifest,
+    manifestDigest,
+    secret,
+    origin,
+    remote,
+    requestCount,
+    withdrawRemote,
+  } = await importCertificationFixture(t);
+  const local = await importChart(
+    { kind: 'local', path: filename, version: '1.2.3', digest: archiveDigest },
+    { projectRoot: dir, cacheRoot, helmExecutable: executable },
+  );
+  const repository = await importChart(
+    {
+      kind: 'repository',
+      repository: origin.origin + '/stable',
+      name: 'worker',
+      version: '^1.0.0',
+      digest: archiveDigest,
+    },
+    { cacheRoot, helmExecutable: executable, remote },
+  );
+  const oci = await importChart(
+    {
+      kind: 'oci',
+      reference: origin.origin.replace('https:', 'oci:') + '/team/worker',
+      version: '1.2.3',
+      digest: archiveDigest,
+      manifestDigest,
+    },
+    { cacheRoot, helmExecutable: executable, remote },
+  );
+  const charts = [local, repository, oci];
+  const pins = charts.map((chart) => chart.lock.digest);
+  assert.equal(new Set(pins).size, 3);
+  assert.equal((await readdir(join(cacheRoot, 'archives'))).length, 1);
+  assert.equal((await readdir(join(cacheRoot, 'locks'))).length, 3);
+  assert.deepEqual(oci.readManifest(), manifest);
+  for (const chart of charts) {
+    assert.equal(chart.source.version, '1.2.3');
+    assert.deepEqual(chart.readArchive(), archive);
+    assert.equal(chart.schema.provenance.digest, sha256(schema));
+    assert.equal(generateTypes(chart).declaration, declaration);
+    assert.equal(generateTypes(chart).digest, sha256(declaration));
+    assert.equal((await chart.validate(values)).valid, true);
+    assert.equal((await chart.validate({ ...values, replicas: 11 })).valid, false);
+    assert.ok(!JSON.stringify(chart).includes(secret));
+    await chart.lock.verify(chart.readArchive(), chart.readManifest());
+  }
+  const rendered = await engine.run({
+    args: ['template', 'worker', path, '--dry-run=client'],
+    cwd: dir,
+    env,
+  });
+  assert.deepEqual(parseAllDocuments(rendered.stdout)[0]?.toJS(), {
+    apiVersion: 'v1',
+    kind: 'ConfigMap',
+    metadata: { name: 'probe' },
+    data: { mode: 'safe', port: '8080' },
+  });
+  const beforeReplay = requestCount();
+  assert.ok(beforeReplay > 0);
+  withdrawRemote();
+  await unlink(path);
+  await rm(chartDir, { recursive: true });
+  for (const chart of charts) {
+    const replay = await importChart(
+      { kind: 'cached', lockDigest: chart.lock.digest },
+      { cacheRoot },
+    );
+    assert.equal(replay.lock.serialize(), chart.lock.serialize());
+    assert.equal(generateTypes(replay).digest, sha256(declaration));
+    assert.equal((await replay.validate(values)).valid, true);
+  }
+  // Exercise public replay with both network and subprocess permissions denied.
+  if (process.allowedNodeEnvironmentFlags.has('--allow-net')) {
+    const output = execFileSync(
+      process.execPath,
+      [
+        '--permission',
+        '--allow-fs-read=*',
+        '--input-type=module',
+        '-e',
+        `import assert from 'node:assert/strict';
+import { connect } from 'node:net';
+import { once } from 'node:events';
+import { importChart, generateTypes } from 'timonel';
+assert.equal(process.permission.has('net'),false);
+assert.equal(process.permission.has('child'),false);
+const [error]=await once(connect(9,'127.0.0.1'),'error');
+assert.equal(error.code,'ERR_ACCESS_DENIED');
+for (const lockDigest of JSON.parse(process.argv[2])) {
+  const chart=await importChart({kind:'cached',lockDigest},{cacheRoot:process.argv[1]});
+  assert.equal(generateTypes(chart).digest,process.argv[3]);
+}
+console.log('public offline replay verified');`,
+        cacheRoot,
+        JSON.stringify(pins),
+        sha256(declaration),
+      ],
+      { cwd: process.cwd(), encoding: 'utf8', timeout: 15000 },
+    );
+    assert.match(output, /public offline replay verified/);
+  } else {
+    t.diagnostic(
+      'Runtime does not enforce network permissions; request-count replay proof still applies.',
+    );
+  }
+  const archivePath = join(cacheRoot, 'archives', archiveDigest.slice(7));
+  const manifestPath = join(cacheRoot, 'manifests', manifestDigest.slice(7));
+  const corrupt = Buffer.from('tampered fixture bytes');
+  await writeFile(manifestPath, corrupt);
+  await assert.rejects(
+    importChart({ kind: 'cached', lockDigest: oci.lock.digest }, { cacheRoot }),
+    code('CHART_CACHE_CORRUPT'),
+  );
+  assert.deepEqual(await readFile(manifestPath), corrupt);
+  await writeFile(manifestPath, manifest);
+  await writeFile(archivePath, corrupt);
+  for (const lockDigest of pins)
+    await assert.rejects(
+      importChart({ kind: 'cached', lockDigest }, { cacheRoot }),
+      code('CHART_CACHE_CORRUPT'),
+    );
+  assert.deepEqual(await readFile(archivePath), corrupt);
+  await unlink(archivePath);
+  for (const lockDigest of pins)
+    await assert.rejects(
+      importChart({ kind: 'cached', lockDigest }, { cacheRoot }),
+      code('CHART_CACHE_MISS'),
+    );
+  assert.equal(requestCount(), beforeReplay);
 });

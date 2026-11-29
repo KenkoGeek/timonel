@@ -61,3 +61,25 @@ See [chart acquisition](chart-acquisition.md),
 [chart lock](chart-lock.md), [cache](chart-cache.md) and
 [runtime validation](value-validation.md). General CLI dispatch
 certification and Helm 3 migration assessment remain separate tasks.
+
+## Import certification
+
+The focused import acceptance suite uses one real Helm 4.3.2 package
+with the supported values schema and authenticated loopback repository
+and OCI Distribution endpoints. All three sources preserve identical
+archive bytes, produce the same TypeScript declaration digest, and
+validate typed values. The source-specific locks remain distinct while
+the archive is deduplicated. Helm lint, package and template are checked
+against the fixture and expected rendered ConfigMap.
+
+Offline replay removes the local source and withdraws remote responses.
+On Node runtimes supporting network permissions, a separate process
+denies network and child-process access and verifies public import and
+type generation for all three locks. Corrupted archive or manifest
+bytes and missing cache objects fail without fallback or repair.
+The focused suite also covers unsafe archives, unsupported schemas,
+supplemental contracts and downstream TypeScript consumers.
+
+This certifies the import and board capability, not commercial registry
+interoperability, the full supported Node CI matrix or native chart
+composition. The embark project scaffold is a separate acceptance task.
