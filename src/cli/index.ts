@@ -2,9 +2,10 @@
 import { diagnosticReport, TimonelError } from '../contracts/diagnostics.js';
 import { boardHelp, runBoard } from './commands/board.js';
 import { embarkHelp, runEmbark } from './commands/embark.js';
+import { rigHelp, runRig } from './commands/rig.js';
 
 const help =
-  'Usage: tl <command> [options]\n\nCommands:\n  embark  Initialize a typed Voyage project\n  board  Import a chart and generate typed values and a content lock\n\nRun tl <command> --help for options.';
+  'Usage: tl <command> [options]\n\nCommands:\n  embark  Initialize a typed Voyage project\n  board  Import a chart and generate typed values and a content lock\n  rig  Compile and register a local Helm artifact\n\nRun tl <command> --help for options.';
 
 /** CLI boundary: emit safe versioned reports and set an exit code without forced exit. */
 async function main(args: readonly string[]): Promise<void> {
@@ -25,6 +26,26 @@ async function main(args: readonly string[]): Promise<void> {
         json
           ? JSON.stringify(result) + '\n'
           : 'Embark: ' + result.report.outcome + '\n' + result.files.join('\n') + '\n',
+      );
+      return;
+    }
+    if (args[0] === 'rig') {
+      if (args.length === 2 && args[1] === '--help') {
+        process.stdout.write(rigHelp + '\n');
+        return;
+      }
+      const result = await runRig(args.slice(1));
+      process.exitCode = result.report.exitCode;
+      process.stdout.write(
+        json
+          ? JSON.stringify(result) + '\n'
+          : 'Rig: ' +
+              result.report.outcome +
+              '\nArtifact: ' +
+              result.digest +
+              '\nChart: ' +
+              result.chartPath +
+              '\n',
       );
       return;
     }

@@ -113,3 +113,11 @@ export {
   type ArtifactLockDigest,
   type ArtifactToolVersions,
 } from './compiler/artifact.js';
+
+export {
+  rigChart,
+  type RigProject,
+  type RigDefinition,
+  type RigOptions,
+  type RigResult,
+} from './compiler/rig.js';

@@ -11,6 +11,7 @@ import { acquireLocalChart, acquireRemoteChart } from '../integrations/helm/acqu
 import { discoverRemoteSource } from '../integrations/helm/discovery.js';
 import type { RemoteTransportOptions } from '../integrations/helm/transport.js';
 import { snapshotSource, type ChartSource } from './source.js';
+import { assertAcquisitionAllowed } from './acquisition-policy.js';
 import { createImportedChart, ImportedChart } from './imported-chart.js';
 export { ImportedChart } from './imported-chart.js';
 
@@ -127,6 +128,7 @@ export async function importChart(
     invalid();
   if (source.kind === 'cached') invalid();
   const ref = snapshotSource(source);
+  assertAcquisitionAllowed();
   if (config.helmExecutable === undefined) invalid();
   if (ref.kind === 'local') {
     if (config.projectRoot === undefined || config.remote !== undefined) invalid();

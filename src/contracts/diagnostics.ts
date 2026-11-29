@@ -38,6 +38,22 @@ const definitions = {
     severity: 'error',
     message: 'A blocking finding prevents the requested operation.',
   },
+  CHART_OFFLINE_ACQUISITION_BLOCKED: {
+    outcome: 'blocked',
+    severity: 'error',
+    message:
+      'Offline compilation requires verified cached chart locks; fresh acquisition is disabled.',
+  },
+  ARTIFACT_FINGERPRINT_MISMATCH: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'The build capability fingerprint does not match the expected profile.',
+  },
+  ARTIFACT_REGISTRY_MISMATCH: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'The registered artifact is missing, unsafe, or does not match the rebuilt evidence.',
+  },
   CHART_ARCHIVE_UNSAFE: {
     outcome: 'blocked',
     severity: 'error',

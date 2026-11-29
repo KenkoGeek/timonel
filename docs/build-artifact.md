@@ -74,8 +74,9 @@ evidence, not a signature, permission, or proof of safe installation.
 This stage describes the in-memory chart file tree, not a repacked Helm
 archive, a rendered manifest, or a complete attestation of every authoring
 input. Native schema packaging, native resource synthesis, manifest
-admission from untrusted storage, and artifact publication with atomic
-writes remain separate stages. Helm can reserialize dependencies when
+admission from untrusted storage remain separate stages. Use the
+[rig registry](rig.md) to publish and verify a rebuilt artifact locally.
+Helm can reserialize dependencies when
 packaging, so the chart digest must not be described as a digest of the
 resulting compressed package.
 

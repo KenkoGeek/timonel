@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { parse } from 'semver';
 import type { ChartDefinition } from '../contracts/chart.js';
 import { TimonelError } from '../contracts/diagnostics.js';
+import type { SchemaProvenance } from '../type-system/schema-model.js';
 import { compile, type CompileOptions, type CompiledChart } from './index.js';
 import { canonicalJson, digestCanonical, sha256, type ContentDigest } from './digest.js';
 
@@ -114,6 +115,17 @@ async function toolVersions(compiled: CompiledChart): Promise<ArtifactToolVersio
   }
 }
 
+/** @internal Canonical imported schema evidence shared with the artifact registry. */
+export function schemaEvidence(schema: SchemaProvenance): string {
+  return canonicalJson({
+    kind: schema.kind,
+    ...(schema.digest === undefined ? {} : { digest: schema.digest }),
+    ...(schema.supplemental === undefined
+      ? {}
+      : { supplemental: schema.supplemental.map(({ pointer, digest }) => ({ pointer, digest })) }),
+  });
+}
+
 function evidence(compiled: CompiledChart) {
   const files: ArtifactFileDigest[] = [];
   const locks: ArtifactLockDigest[] = [];
@@ -125,16 +137,7 @@ function evidence(compiled: CompiledChart) {
         throw new TimonelError('CHART_SOURCE_DIGEST_MISMATCH');
       files.push(Object.freeze({ path: file.path, digest, size: bytes.byteLength }));
       const manifestDigest = file.lock.source.manifestDigest;
-      const schema = file.schema;
-      const schemaProvenanceDigest = digestCanonical({
-        kind: schema.kind,
-        ...(schema.digest === undefined ? {} : { digest: schema.digest }),
-        ...(schema.supplemental === undefined
-          ? {}
-          : {
-              supplemental: schema.supplemental.map(({ pointer, digest }) => ({ pointer, digest })),
-            }),
-      });
+      const schemaProvenanceDigest = sha256(schemaEvidence(file.schema));
       locks.push(
         Object.freeze({
           path: file.path,

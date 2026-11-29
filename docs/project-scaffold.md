@@ -39,3 +39,6 @@ There is no overwrite option.
 See [chart import](chart-import.md) for board usage and
 [Node filesystem APIs](https://nodejs.org/api/fs.html) for the
 filesystem primitives used by the implementation.
+
+For local chart compilation, add a typed project entry and follow
+[the rig registry workflow](rig.md).

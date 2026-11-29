@@ -71,7 +71,7 @@ function isMapping(value: ChartValue): value is ChartValues {
  * @returns Deeply frozen data with no reference to the original mutable objects.
  * @throws TimonelError for unsupported values, accessors or cycles.
  */
-export function snapshotValues(values: ChartValues): ChartValues {
+export function snapshotValues(values: unknown): ChartValues {
   const result = snapshot(values, new Set(), 0);
   if (!isMapping(result)) return invalid();
   if (Object.hasOwn(result, 'global')) {
