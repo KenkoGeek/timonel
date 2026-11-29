@@ -174,5 +174,6 @@ byte-identical preservation inside a Helm-repacked parent is not promised.
 Full package-level provenance, cdk8s synthesis, and cluster lifecycle
 certification are separate gates.
 
-See [chart sources](chart-sources.md), [chart locks](chart-lock.md) and
+See [chart sources](chart-sources.md), [chart locks](chart-lock.md),
+[build artifacts](build-artifact.md), and
 [Helm chart dependencies](https://helm.sh/docs/topics/charts/).

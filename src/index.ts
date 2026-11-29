@@ -104,3 +104,12 @@ export type { ImportedChartFile } from './compiler/imported-dependencies.js';
 
 export { CapabilityProfile, type CapabilityOptions } from './contracts/capabilities.js';
 export { compile, type CompileOptions, type CompiledChart } from './compiler/index.js';
+
+export {
+  buildArtifact,
+  type BuildArtifact,
+  type BuildArtifactManifest,
+  type ArtifactFileDigest,
+  type ArtifactLockDigest,
+  type ArtifactToolVersions,
+} from './compiler/artifact.js';

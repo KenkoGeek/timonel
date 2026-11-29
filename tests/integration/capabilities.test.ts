@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import test from 'node:test';
 import { parseAllDocuments } from 'yaml';
-import { CapabilityProfile, ChartDefinition, compile, importChart } from 'timonel';
-import { sha256 } from '../../dist/compiler/digest.js';
+import { CapabilityProfile, ChartDefinition, buildArtifact, importChart } from 'timonel';
+import { canonicalJson, digestCanonical, sha256 } from '../../dist/compiler/digest.js';
 
 test('Helm 4.3.2 renders identical mixed chart bytes under different explicit capabilities', async (t) => {
   const helm = process.env.TIMONEL_TEST_HELM;
@@ -66,13 +66,28 @@ test('Helm 4.3.2 renders identical mixed chart bytes under different explicit ca
     kubeVersion: '1.36.1-gke.1',
     apiVersions: ['example.invalid/v1/Widget'],
   });
-  const a = await compile(root, { capabilities: first, overlay });
-  const b = await compile(root, { capabilities: second, overlay });
+  const a = await buildArtifact(root, { capabilities: first, overlay });
+  const b = await buildArtifact(root, { capabilities: second, overlay });
   const fileDigests = (result: typeof a) =>
     result.files.map((file) => [file.path, sha256('read' in file ? file.read() : file.content)]);
   assert.deepEqual(fileDigests(a), fileDigests(b));
   assert.notEqual(a.capabilities.fingerprint, b.capabilities.fingerprint);
-  const chartDir = join(dir, 'fleet');
+  assert.equal(
+    a.manifestJson,
+    (await buildArtifact(root, { capabilities: first, overlay })).manifestJson,
+  );
+  assert.equal(a.manifest.chartDigest, b.manifest.chartDigest);
+  assert.equal(a.manifest.lockDigest, b.manifest.lockDigest);
+  assert.notEqual(a.manifest.digest, b.manifest.digest);
+  assert.equal(a.manifest.capabilityFingerprint, first.fingerprint);
+  assert.equal(b.manifest.capabilityFingerprint, second.fingerprint);
+  assert.equal(a.manifest.toolVersions.helm, 'v4.3.2');
+  assert.equal(a.manifestJson, canonicalJson(a.manifest));
+  const { digest, ...payload } = a.manifest;
+  assert.equal(digest, digestCanonical(payload));
+  assert.equal(a.manifest.locks.length, 1);
+  assert.equal(a.manifest.locks[0]?.digest, imported.lock.digest);
+  const chartDir = join(dir, a.manifest.chartPath);
   for (const file of a.files) {
     const target = join(chartDir, file.path);
     await mkdir(dirname(target), { recursive: true });
@@ -112,10 +127,10 @@ test('Helm 4.3.2 renders identical mixed chart bytes under different explicit ca
   assert.deepEqual(render(first, true), expected('v1.35.0', 'false', 'true'));
   assert.deepEqual(render(second, false), expected('v1.36.1-gke.1', 'true', 'false'));
   run('package', chartDir, '--destination', dir);
-  for (const file of a.files) {
-    assert.equal(
-      sha256(await readFile(join(chartDir, file.path))),
-      sha256('read' in file ? file.read() : file.content),
-    );
+  for (const entry of a.manifest.files) {
+    const content = await readFile(join(chartDir, entry.path));
+    assert.equal(sha256(content), entry.digest);
+    assert.equal(content.byteLength, entry.size);
   }
+  assert.equal(a.manifest.chartDigest, digestCanonical(a.manifest.files));
 });

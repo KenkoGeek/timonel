@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { parse } from 'yaml';
 import {
+  CapabilityProfile,
+  buildArtifact,
   ChartCache,
   ChartDefinition,
   ChartLock,
@@ -21,7 +23,7 @@ import {
   type ChartValues,
   type DiagnosticCode,
 } from 'timonel';
-import { sha256 } from '../../dist/compiler/digest.js';
+import { canonicalJson, digestCanonical, sha256 } from '../../dist/compiler/digest.js';
 import { composeMixedChart } from '../../dist/compiler/chart.js';
 import { chartArchive } from '../fixtures/importer/archive.ts';
 
@@ -72,7 +74,7 @@ async function fixture(t: TestContext, schemaDocument: object | undefined = sche
     { kind: 'cached', lockDigest: lock.digest },
     { cacheRoot: root },
   );
-  return { imported, bytes, manifest, lock };
+  return { imported, bytes, manifest, lock, cacheRoot: root };
 }
 
 function chart(dependencies: readonly ChartDependency[], values: ChartValues = {}, name = 'fleet') {
@@ -430,4 +432,83 @@ test('validates inherited globals using parent precedence and preserves child-on
     compileChartFiles(root, { global: { labels: 'conflict' } }),
     code('CHART_IMPORTED_VALUES_BLOCKED'),
   );
+});
+
+test('binds imported archive placements, OCI manifests and supplemental provenance independently', async (t) => {
+  const { imported, bytes, manifest, lock, cacheRoot } = await fixture(t, {
+    type: 'object',
+    properties: { feature: true },
+    additionalProperties: false,
+  });
+  const capabilities = new CapabilityProfile({ kubeVersion: '1.35.0' });
+  const tree = (dependency: ImportedChart) =>
+    chart([
+      {
+        chart: chart(
+          [
+            { chart: dependency, alias: 'primary' },
+            { chart: dependency, alias: 'secondary' },
+          ],
+          {},
+          'left',
+        ),
+      },
+      { chart: chart([{ chart: dependency }], {}, 'right') },
+    ]);
+  const root = tree(imported);
+  const original = await buildArtifact(root, { capabilities });
+  const replay = await buildArtifact(root, { capabilities });
+  assert.equal(original.manifestJson, replay.manifestJson);
+  const paths = ['charts/left/charts/worker-1.2.3.tgz', 'charts/right/charts/worker-1.2.3.tgz'];
+  assert.deepEqual(
+    original.manifest.locks.map((entry) => entry.path),
+    paths,
+  );
+  assert.equal(
+    original.manifest.lockDigest,
+    digestCanonical(paths.map((path) => ({ path, digest: lock.digest }))),
+  );
+  for (const entry of original.manifest.locks) {
+    assert.equal(entry.digest, lock.digest);
+    assert.equal(entry.manifestDigest, sha256(manifest));
+    assert.equal(
+      entry.schemaProvenanceDigest,
+      digestCanonical({
+        kind: imported.schema.provenance.kind,
+        digest: imported.schema.provenance.digest ?? '',
+      }),
+    );
+    assert.deepEqual(
+      original.manifest.files.find((file) => file.path === entry.path),
+      { path: entry.path, digest: sha256(bytes), size: bytes.byteLength },
+    );
+  }
+  const view = imported.withContracts([
+    SupplementalContract.read('/properties/feature', Buffer.from('{"type":"boolean"}')),
+  ]);
+  const supplemental = await buildArtifact(tree(view), { capabilities });
+  assert.equal(supplemental.manifest.chartDigest, original.manifest.chartDigest);
+  assert.equal(supplemental.manifest.lockDigest, original.manifest.lockDigest);
+  assert.notEqual(supplemental.manifest.digest, original.manifest.digest);
+  assert.notEqual(
+    supplemental.manifest.locks[0]?.schemaProvenanceDigest,
+    original.manifest.locks[0]?.schemaProvenanceDigest,
+  );
+  const alternativeSource = ResolvedChartSource.resolve(
+    { kind: 'oci', reference: 'oci://registry.example.invalid/other/worker', version: '1.2.3' },
+    [{ name: 'worker', version: '1.2.3', digest: sha256(bytes), manifestDigest: sha256(manifest) }],
+  );
+  const alternativeLock = await ChartLock.create(alternativeSource, bytes, manifest);
+  await new ChartCache(cacheRoot).put(alternativeLock, bytes, manifest);
+  const alternative = await importChart(
+    { kind: 'cached', lockDigest: alternativeLock.digest },
+    { cacheRoot },
+  );
+  const repinned = await buildArtifact(tree(alternative), { capabilities });
+  assert.equal(repinned.manifest.chartDigest, original.manifest.chartDigest);
+  assert.notEqual(repinned.manifest.lockDigest, original.manifest.lockDigest);
+  assert.notEqual(repinned.manifest.digest, original.manifest.digest);
+  assert.equal(original.manifestJson, canonicalJson(original.manifest));
+  for (const entry of original.manifest.files) assert.ok(Object.isFrozen(entry));
+  for (const entry of original.manifest.locks) assert.ok(Object.isFrozen(entry));
 });
