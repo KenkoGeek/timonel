@@ -54,3 +54,19 @@ and OCI Distribution-compatible endpoints, not a commercial registry.
 References: [Node HTTPS](https://nodejs.org/api/https.html),
 [OCI Distribution 1.1.1](https://github.com/opencontainers/distribution-spec/blob/v1.1.1/spec.md),
 and [Helm registries](https://helm.sh/docs/topics/registries/).
+
+## Security regression certification
+
+The archive tests exercise the exact shared expanded-byte and entry
+budget across sibling dependencies, including the first byte or entry
+beyond the limit. Case aliases across implicit directories, duplicate
+directories and links inside packaged descendants are rejected.
+
+The public import integration tests verify that traversal, intermediate
+directory symlinks, version and digest mismatches, linked archive
+entries and oversized expansion cannot publish cache objects. A
+sentinel outside the project and the original archive bytes remain
+unchanged. An authenticated loopback HTTPS repository serves both a
+correctly pinned unsafe archive and a substituted response body. Both
+are rejected; an admitted archive is accepted afterward. A matching
+digest establishes byte integrity, not archive safety.

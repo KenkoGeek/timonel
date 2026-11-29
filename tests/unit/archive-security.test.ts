@@ -244,3 +244,71 @@ test('multiple archives consume the same caller-owned admission budget', async (
   await readChartArchive(bytes, sha256(bytes), budget);
   await assert.rejects(readChartArchive(bytes, sha256(bytes), budget), code('CHART_ARCHIVE_LIMIT'));
 });
+
+test('accounts for every sibling dependency under exact shared byte and entry budgets', async () => {
+  const child = await chartArchive([{ name: 'worker/values.yaml', content: '{}' }]);
+  const parent = await chartArchive([
+    { name: 'worker/charts/a.tgz', content: child },
+    { name: 'worker/charts/b.tgz', content: child },
+  ]);
+  const expanded = gunzipSync(parent).length + 2 * gunzipSync(child).length;
+  const entries = 3 + 2 * 2;
+  const exactBudget = { expandedBytes: expanded, entries: ARCHIVE_LIMITS.entries - entries };
+  const admitted = await readChartArchive(parent, sha256(parent), exactBudget);
+  assert.equal(admitted.packages.length, 2);
+  assert.deepEqual(exactBudget, { expandedBytes: 0, entries: ARCHIVE_LIMITS.entries });
+  await assert.rejects(
+    readChartArchive(parent, sha256(parent), { expandedBytes: expanded - 1, entries: 0 }),
+    code('CHART_ARCHIVE_LIMIT'),
+  );
+  await assert.rejects(
+    readChartArchive(parent, sha256(parent), {
+      expandedBytes: expanded,
+      entries: ARCHIVE_LIMITS.entries - entries + 1,
+    }),
+    code('CHART_ARCHIVE_LIMIT'),
+  );
+});
+
+test('rejects case aliases across implicit parent directories and duplicate explicit directories', async () => {
+  const cases = [
+    [
+      { name: 'worker/Files/a', content: 'x' },
+      { name: 'worker/files/b', content: 'y' },
+    ],
+    [
+      { name: 'worker/files/', type: 'directory' },
+      { name: 'worker/files/', type: 'directory' },
+    ],
+    [
+      { name: 'worker/files', content: 'x' },
+      { name: 'worker/files/', type: 'directory' },
+    ],
+  ] as const;
+  for (const entries of cases) {
+    await assert.rejects(read(await chartArchive(entries)), code('CHART_ARCHIVE_UNSAFE'));
+  }
+  const good = await chartArchive([
+    { name: 'worker/files/a', content: 'x' },
+    { name: 'worker/files/', type: 'directory' },
+    { name: 'worker/files/b', content: 'y' },
+  ]);
+  assert.deepEqual(
+    (await read(good)).files.map((file) => file.path),
+    ['Chart.yaml', 'files/a', 'files/b'],
+  );
+});
+
+test('rejects a nested linked archive inside an unpacked dependency', async () => {
+  const child = await chartArchive([
+    { name: 'worker/templates/linked.yaml', type: 'symlink', linkname: '../values.yaml' },
+  ]);
+  const parent = await chartArchive([
+    {
+      name: 'worker/charts/nested/Chart.yaml',
+      content: chartMetadata.replace('name: worker', 'name: nested'),
+    },
+    { name: 'worker/charts/nested/charts/worker.tgz', content: child },
+  ]);
+  await assert.rejects(read(parent), code('CHART_ARCHIVE_UNSAFE'));
+});
