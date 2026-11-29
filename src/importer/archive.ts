@@ -3,7 +3,7 @@ import { gunzipSync } from 'node:zlib';
 import { extract } from 'tar-stream';
 import { isMap, parseDocument } from 'yaml';
 import { TimonelError } from '../contracts/diagnostics.js';
-import { isContentDigest, verifyDigest, type ContentDigest } from '../compiler/digest.js';
+import { isContentDigest, sha256, verifyDigest, type ContentDigest } from '../compiler/digest.js';
 import { projectPathSegments } from '../compiler/filesystem.js';
 
 /** Hard admission limits; nested chart archives share the expanded-byte and entry budgets. */
@@ -36,11 +36,19 @@ export interface ArchiveFile {
   read(): Uint8Array;
 }
 
+/** A packaged child already validated under the parent's shared archive budget. */
+export interface PackagedChart {
+  readonly path: string;
+  readonly digest: ContentDigest;
+  readonly chart: ReadChartArchive;
+}
+
 /** Validated chart metadata and opaque original files, with no filesystem extraction. */
 export interface ReadChartArchive {
   readonly name: string;
   readonly version: string;
   readonly files: readonly ArchiveFile[];
+  readonly packages: readonly PackagedChart[];
 }
 
 function unsafe(): never {
@@ -261,14 +269,22 @@ async function read(
   budget.expandedBytes -= data.length;
   const parsed = await parseTar(data, frames(data, budget));
   const identity = metadata(parsed.files, parsed.root);
+  const packages: PackagedChart[] = [];
   for (const file of parsed.files) {
     // Helm loads packaged children under charts/, including descendants of
     // unpacked children. Check their contents against the same shared budget.
     if (file.path.split('/').includes('charts') && file.path.endsWith('.tgz')) {
-      await read(file.read(), budget, depth + 1);
+      const content = file.read();
+      packages.push(
+        Object.freeze({
+          path: file.path,
+          digest: sha256(content),
+          chart: await read(content, budget, depth + 1),
+        }),
+      );
     }
   }
-  return Object.freeze({ ...identity, files: parsed.files });
+  return Object.freeze({ ...identity, files: parsed.files, packages: Object.freeze(packages) });
 }
 
 /**

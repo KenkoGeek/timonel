@@ -73,6 +73,36 @@ const definitions = {
     severity: 'error',
     message: 'Multiple distinct chart candidates match the selected version or digest.',
   },
+  CHART_LOCK_INVALID: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'The chart lock schema or canonical digest is invalid.',
+  },
+  CHART_LOCK_MISMATCH: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'The chart dependency closure does not match the locked content.',
+  },
+  CHART_DEPENDENCY_MISSING: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'A declared chart dependency is absent from the admitted archive.',
+  },
+  CHART_DEPENDENCY_AMBIGUOUS: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'Chart dependencies have ambiguous names, aliases or matching versions.',
+  },
+  CHART_DEPENDENCY_CYCLE: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'A chart dependency repeats an ancestor identity.',
+  },
+  CHART_DEPENDENCY_UNSUPPORTED: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'The dependency metadata is outside the supported lock profile.',
+  },
   CHART_FILE_COLLISION: {
     outcome: 'blocked',
     severity: 'error',

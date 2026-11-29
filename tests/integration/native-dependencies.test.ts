@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import test from 'node:test';
 import { parseAllDocuments } from 'yaml';
+import { ChartLock, ResolvedChartSource } from 'timonel';
+import { sha256 } from '../../dist/compiler/digest.js';
 import { composeNativeChart } from '../../dist/compiler/chart.js';
 import { dependencyTree } from '../fixtures/native/dependency-tree.ts';
 
@@ -151,4 +153,26 @@ test('real Helm 4.3.2 preserves native dependency semantics through three levels
     ),
   );
   assert.deepEqual(packed, defaults);
+  const bytes = await readFile(join(dir, 'fleet-4.0.0.tgz'));
+  const source = ResolvedChartSource.resolve({ kind: 'local', path: 'fleet-4.0.0.tgz' }, [
+    { name: 'fleet', version: '4.0.0', digest: sha256(bytes) },
+  ]);
+  const lock = await ChartLock.create(source, bytes);
+  assert.deepEqual(
+    lock.dependencies.map((item) => item.path),
+    [
+      'platform',
+      'platform/primary',
+      'platform/primary/helpers',
+      'platform/secondary',
+      'platform/secondary/helpers',
+      'platform/tagged',
+      'platform/tagged/helpers',
+    ],
+  );
+  assert.equal(
+    lock.dependencies.find((item) => item.path === 'platform/primary')?.version,
+    '2.1.0-rc.1+build.7',
+  );
+  await ChartLock.parse(lock.serialize()).verify(bytes);
 });
