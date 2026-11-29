@@ -5,6 +5,9 @@
   "type": "module",
   "description": "A typed, programmatic Helm 4 compiler for Kubernetes.",
   "main": "./dist/index.js",
+  "bin": {
+    "tl": "./dist/cli/index.js"
+  },
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {

@@ -38,13 +38,20 @@ export type { AcquisitionCredentials } from './transport.js';
 /** Accepted chart with verified source metadata and original archive bytes. */
 export class AcquiredChart {
   readonly #archive: Buffer;
+  readonly #manifest: Buffer | undefined;
   readonly source: ResolvedChartSource;
   readonly chart: ReadChartArchive;
 
-  private constructor(source: ResolvedChartSource, chart: ReadChartArchive, bytes: Buffer) {
+  private constructor(
+    source: ResolvedChartSource,
+    chart: ReadChartArchive,
+    bytes: Buffer,
+    manifest: Buffer | undefined,
+  ) {
     this.source = source;
     this.chart = chart;
     this.#archive = Buffer.from(bytes);
+    this.#manifest = manifest === undefined ? undefined : Buffer.from(manifest);
     Object.freeze(this);
   }
 
@@ -78,12 +85,17 @@ export class AcquiredChart {
     const chart = await readChartArchive(snapshot, source.digest);
     if (chart.name !== source.name || chart.version !== source.version)
       throw new TimonelError('CHART_ACQUISITION_FAILED');
-    return new AcquiredChart(source, chart, snapshot);
+    return new AcquiredChart(source, chart, snapshot, manifestSnapshot);
   }
 
   /** Defensive copy for content-addressed storage; never serialized implicitly. */
   readArchive(): Uint8Array {
     return Buffer.from(this.#archive);
+  }
+
+  /** Defensive copy of the exact original OCI manifest, when applicable. */
+  readManifest(): Uint8Array | undefined {
+    return this.#manifest === undefined ? undefined : Buffer.from(this.#manifest);
   }
 
   /** Safe metadata only, without archive contents or credentials. */

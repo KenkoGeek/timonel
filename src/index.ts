@@ -81,3 +81,15 @@ export type {
   ValuesValidationIssue,
   ValuesValidationReport,
 } from './type-system/validation-model.js';
+
+export {
+  importChart,
+  generateTypes,
+  ImportedChart,
+  type ImportChartOptions,
+  type CachedChartSource,
+} from './importer/index.js';
+export type {
+  AcquisitionCredentials,
+  RemoteTransportOptions,
+} from './integrations/helm/transport.js';
