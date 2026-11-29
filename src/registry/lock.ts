@@ -180,6 +180,11 @@ export class ChartLock {
     Object.freeze(this);
   }
 
+  /** Test whether the value carries the validated lock's private state. */
+  static is(value: unknown): value is ChartLock {
+    return typeof value === 'object' && value !== null && #payload in value;
+  }
+
   /**
    * Build a lock from exact admitted archive bytes.
    * @param source - Validated pinned chart source.

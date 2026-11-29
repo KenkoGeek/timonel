@@ -73,6 +73,21 @@ const definitions = {
     severity: 'error',
     message: 'Multiple distinct chart candidates match the selected version or digest.',
   },
+  CHART_CACHE_MISS: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'The requested verified content is not available in the offline cache.',
+  },
+  CHART_CACHE_CORRUPT: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'Cached content does not match its expected digest or lock.',
+  },
+  CHART_CACHE_UNSAFE: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'The cache contains an unsafe filesystem entry.',
+  },
   CHART_LOCK_INVALID: {
     outcome: 'blocked',
     severity: 'error',

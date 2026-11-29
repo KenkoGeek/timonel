@@ -57,3 +57,5 @@ export type { ContentDigest } from './compiler/digest.js';
 
 export { ChartLock } from './registry/lock.js';
 export type { LockedDependency, DependencyFormat } from './registry/closure.js';
+
+export { ChartCache, CachedChart } from './registry/cache.js';
