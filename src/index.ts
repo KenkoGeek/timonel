@@ -121,3 +121,15 @@ export {
   type RigOptions,
   type RigResult,
 } from './compiler/rig.js';
+
+export {
+  evaluateRenderedPolicy,
+  type RenderedPolicyInput,
+  type PolicyOptions,
+  type PolicyRuleId,
+  type PolicyRuleStatus,
+  type PolicyFindingCode,
+  type PolicyFinding,
+  type PolicyRuleResult,
+  type PolicyReport,
+} from './policy/index.js';

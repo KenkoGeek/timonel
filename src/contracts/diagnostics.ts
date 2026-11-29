@@ -305,6 +305,46 @@ const definitions = {
     severity: 'warning',
     message: 'Termination of the Helm subprocess could not be confirmed.',
   },
+  POLICY_RENDER_INVALID: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'Rendered evidence contains malformed YAML or duplicate mapping keys.',
+  },
+  POLICY_RENDER_UNSUPPORTED: {
+    outcome: 'incomplete',
+    severity: 'warning',
+    message: 'Rendered evidence uses unsupported YAML or collection semantics.',
+  },
+  POLICY_RENDER_LIMIT: {
+    outcome: 'incomplete',
+    severity: 'warning',
+    message: 'Rendered evidence exceeds the policy evaluation budget.',
+  },
+  POLICY_RESOURCE_INVALID: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'A rendered document lacks a supported Kubernetes resource envelope.',
+  },
+  POLICY_IDENTITY_DUPLICATE: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'Rendered resources have a duplicate declared identity.',
+  },
+  POLICY_IDENTITY_UNKNOWN: {
+    outcome: 'incomplete',
+    severity: 'warning',
+    message: 'A generated name or unresolved namespace scope prevents identity comparison.',
+  },
+  POLICY_SECRET_PAYLOAD: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'A rendered core Secret includes inline data prohibited by the selected policy.',
+  },
+  POLICY_RULE_NOT_EVALUATED: {
+    outcome: 'incomplete',
+    severity: 'warning',
+    message: 'A policy rule could not be evaluated against the available evidence.',
+  },
   INCOMPLETE_EVIDENCE: {
     outcome: 'incomplete',
     severity: 'warning',
