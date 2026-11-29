@@ -38,6 +38,26 @@ const definitions = {
     severity: 'error',
     message: 'A blocking finding prevents the requested operation.',
   },
+  GRAPH_DUPLICATE_COMPONENT: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'Register each graph component and resource chart only once.',
+  },
+  GRAPH_ENDPOINT_UNKNOWN: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'A binding refers to a missing graph component or undeclared port.',
+  },
+  GRAPH_ENDPOINT_CONTRACT_MISMATCH: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'A binding does not match its declared component port contract.',
+  },
+  GRAPH_CYCLE: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'Remove cyclic component dependencies before compilation.',
+  },
   PORT_DUPLICATE: {
     outcome: 'blocked',
     severity: 'error',

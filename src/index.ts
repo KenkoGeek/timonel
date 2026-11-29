@@ -42,3 +42,5 @@ export {
   type PortSensitivity,
   type PortPresence,
 } from './contracts/ports.js';
+
+export { DependencyGraph, type DependencyEdge } from './dependency-graph/index.js';
