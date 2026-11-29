@@ -19,7 +19,9 @@ Each request has a maximum 30-second absolute deadline, optionally
 shortened, and a 16 KiB response header limit. Repository indexes are
 limited to 4 MiB, OCI manifests and configuration to 256 KiB each,
 and chart bodies to 32 MiB. Declared and actual body lengths are checked
-during transfer. Interrupted, upgraded and non-successful responses
+during transfer. A geometrically growing bounded buffer avoids retaining
+a separate allocation for each response chunk. Interrupted, upgraded
+and non-successful responses
 are rejected without exposing their bodies in diagnostics.
 
 Repository acquisition checks the live origin index for the exact

@@ -323,3 +323,25 @@ test('aborts stalled and truncated transfers, and rejects protocol upgrades', as
     code('INVALID_INPUT'),
   );
 });
+
+test('preserves exact bytes in fragmented HTTPS responses across buffer growth boundaries', async (t) => {
+  const size = 65_537;
+  const bytes = Buffer.alloc(size);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = i % 251;
+  const fixture = await httpsFixture(t, (_req, res) => {
+    res.writeHead(200, { 'transfer-encoding': 'chunked' });
+    for (let i = 0; i < bytes.length; i += 17) {
+      res.write(bytes.subarray(i, i + 17));
+    }
+    res.end();
+  });
+  const transport = new ChartTransport(fixture.origin, {
+    allowNetwork: true,
+    ca: fixture.ca,
+  });
+  assert.deepEqual(await transport.get(fixture.origin + '/fragmented', size, '*/*'), bytes);
+  await assert.rejects(
+    transport.get(fixture.origin + '/fragmented', size - 1, '*/*'),
+    code('CHART_ARCHIVE_LIMIT'),
+  );
+});

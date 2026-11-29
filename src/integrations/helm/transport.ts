@@ -205,7 +205,9 @@ export class ChartTransport {
                 return;
               }
             }
-            const chunks: Buffer[] = [];
+            // Bound retained memory independently of the number of HTTP chunks.
+            // An attacker can otherwise create one retained Buffer per byte.
+            let body = Buffer.alloc(0);
             let total = 0;
             res.on('data', (chunk: unknown) => {
               if (settled) return;
@@ -213,12 +215,19 @@ export class ChartTransport {
                 fail('CHART_ACQUISITION_FAILED');
                 return;
               }
-              total += chunk.length;
-              if (total > maximum) {
+              const next = total + chunk.length;
+              if (next > maximum || (expected !== undefined && next > expected)) {
                 fail('CHART_ARCHIVE_LIMIT');
                 return;
               }
-              chunks.push(chunk);
+              if (next > body.length) {
+                const capacity = Math.min(maximum, Math.max(next, body.length * 2, 4096));
+                const grown = Buffer.allocUnsafe(capacity);
+                body.copy(grown, 0, 0, total);
+                body = grown;
+              }
+              chunk.copy(body, total);
+              total = next;
             });
             res.on('error', () => fail('CHART_ACQUISITION_FAILED'));
             res.on('aborted', () => fail('CHART_ACQUISITION_FAILED'));
@@ -231,7 +240,7 @@ export class ChartTransport {
                 fail('CHART_ACQUISITION_FAILED');
                 return;
               }
-              finish(undefined, Buffer.concat(chunks, total));
+              finish(undefined, Buffer.from(body.subarray(0, total)));
             });
           },
         );
