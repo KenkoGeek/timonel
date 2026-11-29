@@ -38,6 +38,36 @@ const definitions = {
     severity: 'error',
     message: 'A blocking finding prevents the requested operation.',
   },
+  HELM_PROCESS_START_FAILED: {
+    outcome: 'failure',
+    severity: 'error',
+    message: 'The Helm subprocess could not be started.',
+  },
+  HELM_PROCESS_FAILED: {
+    outcome: 'failure',
+    severity: 'error',
+    message: 'The Helm subprocess exited unsuccessfully.',
+  },
+  HELM_PROCESS_TIMEOUT: {
+    outcome: 'failure',
+    severity: 'error',
+    message: 'The Helm subprocess exceeded its execution deadline.',
+  },
+  HELM_PROCESS_CANCELLED: {
+    outcome: 'incomplete',
+    severity: 'warning',
+    message: 'The Helm subprocess was cancelled.',
+  },
+  HELM_PROCESS_OUTPUT_LIMIT: {
+    outcome: 'failure',
+    severity: 'error',
+    message: 'The Helm subprocess exceeded its output limit.',
+  },
+  HELM_PROCESS_TERMINATION_FAILED: {
+    outcome: 'incomplete',
+    severity: 'warning',
+    message: 'Termination of the Helm subprocess could not be confirmed.',
+  },
   INCOMPLETE_EVIDENCE: {
     outcome: 'incomplete',
     severity: 'warning',
