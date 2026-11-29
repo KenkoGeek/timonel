@@ -1,0 +1,162 @@
+const outcomes = {
+  success: { outcome: 'success', exitCode: 0 },
+  failure: { outcome: 'failure', exitCode: 1 },
+  'invalid-input': { outcome: 'invalid-input', exitCode: 2 },
+  blocked: { outcome: 'blocked', exitCode: 3 },
+  incomplete: { outcome: 'incomplete', exitCode: 4 },
+} as const;
+
+/** Machine-readable outcome of a Timonel operation. */
+export type Outcome = keyof typeof outcomes;
+
+type UnsuccessfulOutcome = Exclude<Outcome, 'success'>;
+type OutcomeResult = Readonly<(typeof outcomes)[Outcome]>;
+
+/** Severity of a diagnostic, independently of the operation outcome. */
+export type DiagnosticSeverity = 'error' | 'warning';
+
+interface Definition {
+  readonly outcome: UnsuccessfulOutcome;
+  readonly severity: DiagnosticSeverity;
+  readonly message: string;
+}
+
+// Fixed messages prevent arbitrary exception text from crossing the report boundary.
+const definitions = {
+  OPERATION_FAILED: {
+    outcome: 'failure',
+    severity: 'error',
+    message: 'The operation failed.',
+  },
+  INVALID_INPUT: {
+    outcome: 'invalid-input',
+    severity: 'error',
+    message: 'The input is invalid.',
+  },
+  BLOCKING_FINDING: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'A blocking finding prevents the requested operation.',
+  },
+  INCOMPLETE_EVIDENCE: {
+    outcome: 'incomplete',
+    severity: 'warning',
+    message: 'The available evidence is incomplete.',
+  },
+} as const satisfies Record<string, Definition>;
+
+/** Stable identifier for a registered diagnostic. */
+export type DiagnosticCode = keyof typeof definitions;
+
+/** Safe, immutable diagnostic suitable for human and machine-readable output. */
+export interface Diagnostic {
+  /** Stable identifier; consumers should not parse the human-readable message. */
+  readonly code: DiagnosticCode;
+  /** Whether this diagnostic represents an error or warning. */
+  readonly severity: DiagnosticSeverity;
+  /** Outcome associated with the diagnostic. */
+  readonly outcome: UnsuccessfulOutcome;
+  /** Catalog message; never populated from an underlying exception. */
+  readonly message: string;
+}
+
+/**
+ * Versioned report. The outcome discriminates its corresponding literal exit code.
+ *
+ * @remarks
+ * An incomplete report is not approval to mutate a release. New reports may
+ * compose this envelope with separately validated domain-specific evidence.
+ */
+export type DiagnosticReport = Readonly<{
+  /** JSON contract version, independent of the package version. */
+  schemaVersion: 1;
+  /** Diagnostics in the order supplied by the operation. */
+  diagnostics: readonly Diagnostic[];
+}> &
+  OutcomeResult;
+
+/**
+ * Resolve a diagnostic from the fixed catalog.
+ *
+ * @param code - Registered diagnostic identifier.
+ * @returns An immutable diagnostic containing only public fields.
+ * @throws TypeError if a JavaScript caller supplies an unregistered code.
+ */
+export function diagnostic(code: DiagnosticCode): Diagnostic {
+  if (typeof code !== 'string' || !Object.hasOwn(definitions, code)) {
+    throw new TypeError('Unknown diagnostic code.');
+  }
+  return Object.freeze({ code, ...definitions[code] });
+}
+
+/**
+ * Create an operation report from registered diagnostic codes.
+ *
+ * @param codes - Diagnostics to include; an empty list represents success.
+ * @returns Immutable versioned report and matching CLI exit code.
+ * @remarks
+ * When several outcomes occur, failure takes precedence over invalid input,
+ * blocked, incomplete, and success, in that order. Input order cannot change
+ * the final status. No arbitrary exception text is serialized.
+ */
+export function diagnosticReport(codes: readonly DiagnosticCode[] = []): DiagnosticReport {
+  if (!Array.isArray(codes)) {
+    throw new TypeError('Diagnostic codes must be an array.');
+  }
+  const diagnostics: Diagnostic[] = [];
+  for (let index = 0; index < codes.length; index += 1) {
+    const code = codes[index];
+    if (!Object.hasOwn(codes, index) || code === undefined) {
+      throw new TypeError('Diagnostic codes must not contain missing entries.');
+    }
+    diagnostics.push(diagnostic(code));
+  }
+  Object.freeze(diagnostics);
+  const priority: readonly UnsuccessfulOutcome[] = [
+    'failure',
+    'invalid-input',
+    'blocked',
+    'incomplete',
+  ];
+  const outcome =
+    priority.find((candidate) => diagnostics.some((entry) => entry.outcome === candidate)) ??
+    'success';
+
+  return Object.freeze({
+    schemaVersion: 1,
+    ...outcomes[outcome],
+    diagnostics,
+  });
+}
+
+/**
+ * Library error that preserves its cause for callers but serializes only a safe diagnostic.
+ *
+ * @remarks
+ * The cause and stack can contain sensitive information. Never log or serialize
+ * them at a public reporting boundary.
+ */
+export class TimonelError extends Error {
+  readonly #diagnostic: Diagnostic;
+
+  /**
+   * @param code - Registered diagnostic identifier.
+   * @param options - Native error options; an underlying cause stays out of JSON.
+   */
+  constructor(code: DiagnosticCode, options?: ErrorOptions) {
+    const entry = diagnostic(code);
+    super(entry.message, options);
+    this.name = 'TimonelError';
+    this.#diagnostic = entry;
+  }
+
+  /** Safe diagnostic associated with this error. */
+  get diagnostic(): Diagnostic {
+    return this.#diagnostic;
+  }
+
+  /** Return only catalog fields when serialized to JSON. */
+  toJSON(): Diagnostic {
+    return this.#diagnostic;
+  }
+}

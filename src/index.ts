@@ -1,8 +1,10 @@
-/**
- * Public entry point for the Timonel compiler.
- *
- * @remarks
- * This development baseline intentionally exposes no API until the first
- * typed compiler contracts are implemented and validated.
- */
-export {};
+export {
+  diagnostic,
+  diagnosticReport,
+  TimonelError,
+  type Diagnostic,
+  type DiagnosticCode,
+  type DiagnosticReport,
+  type DiagnosticSeverity,
+  type Outcome,
+} from './contracts/diagnostics.js';

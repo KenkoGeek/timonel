@@ -40,7 +40,9 @@
     "lint": "oxlint --deny-warnings",
     "format:check": "prettier --check .",
     "md:lint": "markdownlint \"**/*.md\"",
-    "security:audit": "pnpm audit --audit-level=high"
+    "security:audit": "pnpm audit --audit-level=high",
+    "test:unit": "node --test \"tests/unit/**/*.test.ts\"",
+    "typecheck:consumer": "tsc -p tests/tsconfig.json"
   },
   "lint-staged": {
     "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}": [
@@ -57,6 +59,7 @@
   "devDependencies": {
     "@commitlint/cli": "21.2.4",
     "@commitlint/config-conventional": "21.2.4",
+    "@types/node": "22.20.7",
     "husky": "9.1.7",
     "lint-staged": "17.6.1",
     "markdownlint-cli": "0.50.0",
