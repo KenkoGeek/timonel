@@ -1,5 +1,7 @@
 # Timonel
 
+<img src="assets/logo.png" alt="Timonel logo" width="180" />
+
 [![License: MIT][license-badge]][license-url]
 [![npm version][npm-badge]][npm-url]
 [![Security][security-badge]][security-url]
