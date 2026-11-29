@@ -73,6 +73,26 @@ const definitions = {
     severity: 'error',
     message: 'Multiple distinct chart candidates match the selected version or digest.',
   },
+  VALUE_SCHEMA_VIOLATION: {
+    outcome: 'invalid-input',
+    severity: 'error',
+    message: 'The supplied values violate a schema constraint.',
+  },
+  VALUE_SCHEMA_UNKNOWN: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'The supplied values reach a schema region without validated coverage.',
+  },
+  VALUE_VALIDATION_INPUT: {
+    outcome: 'invalid-input',
+    severity: 'error',
+    message: 'The supplied values are not supported JSON data.',
+  },
+  VALUE_VALIDATION_LIMIT: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'Values validation exceeded an execution or admission limit.',
+  },
   VALUE_SCHEMA_INVALID: {
     outcome: 'blocked',
     severity: 'error',

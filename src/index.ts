@@ -73,3 +73,11 @@ export type {
 } from './type-system/schema-model.js';
 
 export { generateValuesTypes, type GeneratedValuesTypes } from './type-system/generator.js';
+
+export { validateValues } from './type-system/validate.js';
+export type {
+  ValidationCode,
+  ValidationKeyword,
+  ValuesValidationIssue,
+  ValuesValidationReport,
+} from './type-system/validation-model.js';
