@@ -20,3 +20,11 @@ export {
 } from './contracts/chart.js';
 export type { ChartValue, ChartValues } from './contracts/chart-values.js';
 export { compileChartDefinitions, type NativeChartFile } from './compiler/dependencies.js';
+
+export { Expression, literal, valuesRef, type ExpressionScalar } from './contracts/expressions.js';
+export { Template, TemplateHelper } from './contracts/template.js';
+export {
+  compileTemplateProgram,
+  serializeTemplates,
+  type CompiledTemplateProgram,
+} from './compiler/templates/serialize.js';

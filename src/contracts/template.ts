@@ -1,0 +1,233 @@
+import { Expression, lexicalBinding, readExpression, type ExpressionNode } from './expressions.js';
+import { TimonelError } from './diagnostics.js';
+
+const CONSTRUCT = Symbol('template-construction');
+// Module-local factory initialized by Template; no reflective public entry point
+// accepts a caller-provided AST.
+let createInvocation: (helper: HelperNode, argument: Expression<unknown>) => Template;
+
+/** Internal helper definition, identified by object identity and qualified name. */
+export interface HelperNode {
+  readonly name: string;
+  readonly argument: symbol;
+  readonly body: readonly TemplateNode[];
+}
+
+/** Internal structured template operations; no node accepts raw template source. */
+export type TemplateNode =
+  | Readonly<{ kind: 'emit'; value: ExpressionNode }>
+  | Readonly<{ kind: 'invoke'; helper: HelperNode; argument: ExpressionNode }>
+  | Readonly<{
+      kind: 'if';
+      condition: ExpressionNode;
+      body: readonly TemplateNode[];
+      otherwise: readonly TemplateNode[];
+    }>
+  | Readonly<{
+      kind: 'range';
+      collection: ExpressionNode;
+      key: symbol;
+      item: symbol;
+      body: readonly TemplateNode[];
+      otherwise: readonly TemplateNode[];
+    }>
+  | Readonly<{
+      kind: 'with';
+      value: ExpressionNode;
+      binding: symbol;
+      body: readonly TemplateNode[];
+      otherwise: readonly TemplateNode[];
+    }>;
+
+function invalid(): never {
+  throw new TimonelError('INVALID_INPUT');
+}
+
+function nodes(body: readonly Template[]): readonly TemplateNode[] {
+  if (!Array.isArray(body)) invalid();
+  return Object.freeze(
+    Array.from(body, (template) => {
+      if (!Template.is(template)) return invalid();
+      return template.ast;
+    }),
+  );
+}
+
+/**
+ * A structured Helm template fragment that emits data, never arbitrary source.
+ *
+ * @remarks
+ * Fragments are composed at authoring time; conditions and loops execute only
+ * during Helm rendering. Each emit action writes a JSON-compatible value.
+ */
+export class Template {
+  readonly #node: TemplateNode;
+
+  private constructor(token: typeof CONSTRUCT, node: TemplateNode) {
+    if (token !== CONSTRUCT) invalid();
+    this.#node = Object.freeze(node);
+    Object.freeze(this);
+  }
+
+  /** Immutable internal syntax tree for compilation. */
+  get ast(): TemplateNode {
+    return this.#node;
+  }
+
+  /** Check whether a value was constructed by the structured template API. */
+  static is(value: unknown): value is Template {
+    return (
+      typeof value === 'object' && value !== null && #node in value && value.#node !== undefined
+    );
+  }
+
+  static {
+    createInvocation = (helper, argument) =>
+      new Template(CONSTRUCT, { kind: 'invoke', helper, argument: readExpression(argument) });
+  }
+
+  /**
+   * Emit a value as JSON, which is also a YAML-compatible representation.
+   * @param value - Deferred expression to render.
+   */
+  static emit(value: Expression<unknown>): Template {
+    return new Template(CONSTRUCT, { kind: 'emit', value: readExpression(value) });
+  }
+
+  /**
+   * Choose one of two template fragments using a deferred boolean.
+   * @param condition - Helm-time boolean.
+   * @param body - True branch.
+   * @param otherwise - Optional false branch.
+   */
+  static when(
+    condition: Expression<boolean>,
+    body: readonly Template[],
+    otherwise: readonly Template[] = [],
+  ): Template {
+    return new Template(CONSTRUCT, {
+      kind: 'if',
+      condition: readExpression(condition),
+      body: nodes(body),
+      otherwise: nodes(otherwise),
+    });
+  }
+
+  /**
+   * Iterate a deferred array with scoped, typed element and numeric index references.
+   * @param collection - Array expression.
+   * @param body - Authoring callback creating the body once.
+   * @param otherwise - Optional fragment when Helm sees an empty collection.
+   */
+  static range<E>(
+    collection: Expression<readonly E[]>,
+    body: (item: Expression<E>, index: Expression<number>) => readonly Template[],
+    otherwise: readonly Template[] = [],
+  ): Template {
+    const expression = readExpression(collection);
+    const key = Symbol('index');
+    const item = Symbol('item');
+    return new Template(CONSTRUCT, {
+      kind: 'range',
+      collection: expression,
+      key,
+      item,
+      body: nodes(body(lexicalBinding<E>(item), lexicalBinding<number>(key))),
+      otherwise: nodes(otherwise),
+    });
+  }
+
+  /**
+   * Iterate a string-keyed map with typed values and key references.
+   * @param collection - Deferred map.
+   * @param body - Authoring callback for each Helm-time map entry.
+   * @param otherwise - Optional empty-map branch.
+   */
+  static rangeMap<E>(
+    collection: Expression<Readonly<Record<string, E>>>,
+    body: (item: Expression<E>, key: Expression<string>) => readonly Template[],
+    otherwise: readonly Template[] = [],
+  ): Template {
+    const expression = readExpression(collection);
+    const key = Symbol('key');
+    const item = Symbol('item');
+    return new Template(CONSTRUCT, {
+      kind: 'range',
+      collection: expression,
+      key,
+      item,
+      body: nodes(body(lexicalBinding<E>(item), lexicalBinding<string>(key))),
+      otherwise: nodes(otherwise),
+    });
+  }
+
+  /**
+   * Enter a new Helm with scope when its value is nonempty.
+   * @param value - Deferred scope value.
+   * @param body - Authoring callback receiving the scoped non-null value.
+   * @param otherwise - Optional empty-value branch.
+   */
+  static with<V>(
+    value: Expression<V>,
+    body: (scope: Expression<NonNullable<V>>) => readonly Template[],
+    otherwise: readonly Template[] = [],
+  ): Template {
+    const expression = readExpression(value);
+    const binding = Symbol('with');
+    return new Template(CONSTRUCT, {
+      kind: 'with',
+      value: expression,
+      binding,
+      body: nodes(body(lexicalBinding<NonNullable<V>>(binding))),
+      otherwise: nodes(otherwise),
+    });
+  }
+}
+
+/**
+ * A reusable named Helm template with an explicit typed argument.
+ *
+ * @typeParam T - Input contract; an object can group multiple named inputs.
+ * @remarks A helper renders fragments, not a JavaScript value. Its body has no
+ * implicit access to caller variables or root values. Pass required data
+ * explicitly. Runtime values supplied by external Helm overrides still
+ * require schema validation.
+ */
+export class TemplateHelper<T> {
+  // Invariant because helper inputs are consumed by the implementation.
+  declare protected readonly argumentType: (value: T) => T;
+  readonly #definition: HelperNode;
+
+  /**
+   * @param name - Qualified Helm template name, such as fleet.worker.
+   * @param body - Authoring callback, invoked once with the scoped argument.
+   * @throws TimonelError if the name or fragments are invalid.
+   */
+  constructor(name: string, body: (argument: Expression<T>) => readonly Template[]) {
+    if (
+      typeof name !== 'string' ||
+      name.length > 255 ||
+      !/^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/.test(name) ||
+      typeof body !== 'function'
+    )
+      invalid();
+    const argument = Symbol('helper-argument');
+    this.#definition = Object.freeze({
+      name,
+      argument,
+      body: nodes(body(lexicalBinding<T>(argument))),
+    });
+    Object.freeze(this);
+  }
+
+  /**
+   * Invoke the helper with one expression of the declared input type.
+   * @param argument - Explicit input, evaluated in the caller's lexical scope.
+   * @returns A structured invocation fragment.
+   * @throws TimonelError if the argument is absent, forged or the arity is wrong.
+   */
+  invoke(argument: Expression<T>): Template {
+    if (arguments.length !== 1) invalid();
+    return createInvocation(this.#definition, argument);
+  }
+}
