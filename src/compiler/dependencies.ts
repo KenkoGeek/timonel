@@ -33,45 +33,39 @@ function serialize(value: object): string {
   });
 }
 
-function appendChart(
+function visit(
   chart: ChartDefinition,
   directory: string,
-  files: NativeChartFile[],
+  onChart: (chart: ChartDefinition, directory: string) => void,
   ancestors: Set<ChartDefinition>,
 ): void {
   if (ancestors.has(chart) || ancestors.size >= 128) throw new TimonelError('INVALID_INPUT');
   ancestors.add(chart);
   try {
-    files.push(
-      Object.freeze({
-        path: directory + 'Chart.yaml',
-        content: serialize({
-          apiVersion: 'v2',
-          ...chart.metadata,
-          type: chart.kind === 'library' ? 'library' : 'application',
-          ...(chart.dependencies.length
-            ? { dependencies: chart.dependencies.map(metadataForDependency) }
-            : {}),
-        }),
-      }),
-    );
-    files.push(
-      Object.freeze({ path: directory + 'values.yaml', content: serialize(chart.values) }),
-    );
+    onChart(chart, directory);
     const seen = new Set<ChartDefinition>();
     for (const dependency of chart.dependencies) {
       if (seen.has(dependency.chart)) continue;
       seen.add(dependency.chart);
-      appendChart(
+      visit(
         dependency.chart,
         directory + 'charts/' + dependency.chart.metadata.name + '/',
-        files,
+        onChart,
         ancestors,
       );
     }
   } finally {
     ancestors.delete(chart);
   }
+}
+
+/** @internal Visit each physical native chart location, once per parent. */
+export function visitNativeCharts(
+  root: ChartDefinition,
+  onChart: (chart: ChartDefinition, directory: string) => void,
+): void {
+  if (!ChartDefinition.is(root)) throw new TimonelError('INVALID_INPUT');
+  visit(root, '', onChart, new Set());
 }
 
 /**
@@ -84,8 +78,22 @@ function appendChart(
  * Resource emission and packaging are separate compiler stages.
  */
 export function compileChartDefinitions(chart: ChartDefinition): readonly NativeChartFile[] {
-  if (!ChartDefinition.is(chart)) throw new TimonelError('INVALID_INPUT');
   const files: NativeChartFile[] = [];
-  appendChart(chart, '', files, new Set());
+  visitNativeCharts(chart, (definition, directory) => {
+    files.push(
+      Object.freeze({
+        path: directory + 'Chart.yaml',
+        content: serialize({
+          apiVersion: 'v2',
+          ...definition.metadata,
+          type: definition.kind === 'library' ? 'library' : 'application',
+          ...(definition.dependencies.length
+            ? { dependencies: definition.dependencies.map(metadataForDependency) }
+            : {}),
+        }),
+      }),
+      Object.freeze({ path: directory + 'values.yaml', content: serialize(definition.values) }),
+    );
+  });
   return Object.freeze(files);
 }

@@ -38,6 +38,11 @@ const definitions = {
     severity: 'error',
     message: 'A blocking finding prevents the requested operation.',
   },
+  CHART_FILE_COLLISION: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'Generated chart files contain a duplicate path or a file-directory collision.',
+  },
   GRAPH_DUPLICATE_COMPONENT: {
     outcome: 'blocked',
     severity: 'error',

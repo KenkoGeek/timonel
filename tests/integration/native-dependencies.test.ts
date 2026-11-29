@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import test from 'node:test';
 import { parseAllDocuments } from 'yaml';
-import { compileChartDefinitions } from 'timonel';
+import { composeNativeChart } from '../../dist/compiler/chart.js';
 import { dependencyTree } from '../fixtures/native/dependency-tree.ts';
 
 // Independent observation templates are test-only; Timonel does not accept raw templates.
@@ -68,7 +68,20 @@ test('real Helm 4.3.2 preserves native dependency semantics through three levels
   const run = (...args: string[]): string =>
     execFileSync(helm, args, { env, cwd: dir, encoding: 'utf8', timeout: 30_000 });
   assert.match(run('version', '--short'), /^v4\.3\.2\+g8346aaa/);
-  for (const file of compileChartDefinitions(dependencyTree())) {
+  const root = dependencyTree();
+  const files = composeNativeChart(root, (definition) => {
+    switch (definition.metadata.name) {
+      case 'worker':
+        return [{ path: 'templates/probe.yaml', content: workerProbe }];
+      case 'platform':
+        return [{ path: 'templates/probe.yaml', content: platformProbe }];
+      case 'helpers':
+        return [{ path: 'templates/_probe.tpl', content: helperProbe }];
+      default:
+        return [];
+    }
+  });
+  for (const file of files) {
     const destination = join(chart, file.path);
     await mkdir(dirname(destination), { recursive: true });
     // A chart directory can be empty of local templates (e.g. an umbrella).
@@ -77,15 +90,6 @@ test('real Helm 4.3.2 preserves native dependency semantics through three levels
       await mkdir(join(dirname(destination), 'templates'), { recursive: true });
     }
     await writeFile(destination, file.content);
-  }
-  for (const [relative, content] of [
-    ['charts/platform/templates/probe.yaml', platformProbe],
-    ['charts/platform/charts/worker/templates/probe.yaml', workerProbe],
-    ['charts/platform/charts/worker/charts/helpers/templates/_probe.tpl', helperProbe],
-  ] as const) {
-    const destination = join(chart, relative);
-    await mkdir(dirname(destination), { recursive: true });
-    await writeFile(destination, content);
   }
   const lint = run('lint', chart, '--strict', '--with-subcharts', '--kube-version', '1.35.0');
   assert.match(lint, /0 chart\(s\) failed/);
