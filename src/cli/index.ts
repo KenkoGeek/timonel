@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 import { diagnosticReport, TimonelError } from '../contracts/diagnostics.js';
 import { boardHelp, runBoard } from './commands/board.js';
+import { embarkHelp, runEmbark } from './commands/embark.js';
 
 const help =
-  'Usage: tl <command> [options]\n\nCommands:\n  board  Import a chart and generate typed values and a content lock\n\nRun tl board --help for options.';
+  'Usage: tl <command> [options]\n\nCommands:\n  embark  Initialize a typed Voyage project\n  board  Import a chart and generate typed values and a content lock\n\nRun tl <command> --help for options.';
 
 /** CLI boundary: emit safe versioned reports and set an exit code without forced exit. */
 async function main(args: readonly string[]): Promise<void> {
@@ -11,6 +12,20 @@ async function main(args: readonly string[]): Promise<void> {
   try {
     if (args.length === 0 || (args.length === 1 && args[0] === '--help')) {
       process.stdout.write(help + '\n');
+      return;
+    }
+    if (args[0] === 'embark') {
+      if (args.length === 2 && args[1] === '--help') {
+        process.stdout.write(embarkHelp + '\n');
+        return;
+      }
+      const result = await runEmbark(args.slice(1));
+      process.exitCode = result.report.exitCode;
+      process.stdout.write(
+        json
+          ? JSON.stringify(result) + '\n'
+          : 'Embark: ' + result.report.outcome + '\n' + result.files.join('\n') + '\n',
+      );
       return;
     }
     if (args[0] !== 'board') throw new TimonelError('INVALID_INPUT');
