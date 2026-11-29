@@ -38,6 +38,21 @@ const definitions = {
     severity: 'error',
     message: 'A blocking finding prevents the requested operation.',
   },
+  CHART_SOURCE_NOT_FOUND: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'No chart matches the requested source and version.',
+  },
+  CHART_SOURCE_DIGEST_MISMATCH: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'Acquired chart content does not match its pinned digest.',
+  },
+  CHART_SOURCE_AMBIGUOUS: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'Multiple distinct chart candidates match the selected version or digest.',
+  },
   CHART_FILE_COLLISION: {
     outcome: 'blocked',
     severity: 'error',

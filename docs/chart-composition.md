@@ -24,3 +24,11 @@ Helm dependency semantics; it does not certify native resource synthesis.
 
 See [Helm charts](https://helm.sh/docs/topics/charts/) and
 [the Helm 4.3.2 template engine](https://github.com/helm/helm/blob/v4.3.2/pkg/engine/engine.go).
+
+## External chart source boundary
+
+The [chart source contract](chart-sources.md) now resolves origin-scoped
+catalog evidence into exact version and digest pins. The native assembly
+stage still does not accept external archives. Verified acquisition,
+archive safety, metadata validation and dependency closure must be
+completed before opaque upstream chart bytes can be incorporated.

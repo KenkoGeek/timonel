@@ -53,7 +53,8 @@ function sameIdentity(a: BigIntStats, b: BigIntStats): boolean {
   return a.dev === b.dev && a.ino === b.ino;
 }
 
-function segments(relativePath: string): string[] {
+/** @internal Validate the syntax of a portable project-relative path. */
+export function projectPathSegments(relativePath: string): string[] {
   if (
     typeof relativePath !== 'string' ||
     relativePath.length === 0 ||
@@ -81,7 +82,7 @@ function segments(relativePath: string): string[] {
 }
 
 async function inspect(root: string, relativePath: string): Promise<ResolvedFile> {
-  const parts = segments(relativePath);
+  const parts = projectPathSegments(relativePath);
   if (typeof root !== 'string' || !isAbsolute(root)) return invalid();
   const rootPath = resolve(root);
   const suppliedRoot = await lstat(rootPath, { bigint: true });

@@ -44,3 +44,13 @@ export {
 } from './contracts/ports.js';
 
 export { DependencyGraph, type DependencyEdge } from './dependency-graph/index.js';
+
+export {
+  ResolvedChartSource,
+  type ChartSource,
+  type LocalChartSource,
+  type RepositoryChartSource,
+  type OciChartSource,
+  type ChartCandidate,
+} from './importer/source.js';
+export type { ContentDigest } from './compiler/digest.js';
