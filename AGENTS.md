@@ -68,8 +68,8 @@ The planned automated code-line gate will cover tracked TypeScript and JavaScrip
 tests, scripts, examples and source configuration). Run it on changed/staged files during
 development and PRs. The 4.0 implementation is greenfield; no legacy source or size exceptions
 are retained. Once implemented, the whole-repository code-line check MUST pass before release.
-Other
-hand-maintained programming languages, if introduced, follow the same limit and require
+Other hand-maintained programming languages, if introduced, follow the same limit and
+require
 an appropriate language-aware check. No inline suppression of the size gate.
 
 ## 2. Typed-first architecture
@@ -102,8 +102,8 @@ Typed reusable resource composition must preserve validated resource contracts.
 
 Whole-resource and field conditions, loops, helpers, values, pipelines, and dynamically
 generated resource families MUST use typed deferred expressions. The implementation and public
-contracts are designed from scratch. Data-only
-strings, such as container arguments and ConfigMap payloads, remain valid typed values.
+contracts are designed from scratch. Data-only strings, such as container arguments and
+ConfigMap payloads, remain valid typed values.
 Do not interpret arbitrary strings as executable templates. Resolve unrestricted dynamic
 template semantics explicitly; never claim equivalent static guarantees for raw tpl.
 
@@ -426,6 +426,10 @@ The intended release model is trunk-based:
 - package publishing should use npm Trusted Publishing/OIDC rather than long-lived npm tokens.
 
 GitHub Actions MUST be pinned to immutable full commit SHAs.
+Use WorkflowForge for all new or regenerated GitHub Actions workflows, with pinned
+compiler dependencies and tracked Python sources under pipelines/. Do not edit generated
+workflow YAML manually. Prioritize compiler functionality; integrate full CI after
+functional slices are available, without weakening required PR/release checks.
 
 CI jobs SHOULD run with the minimum permissions required.
 
