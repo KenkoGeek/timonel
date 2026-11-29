@@ -73,6 +73,16 @@ const definitions = {
     severity: 'error',
     message: 'Multiple distinct chart candidates match the selected version or digest.',
   },
+  VALUE_SCHEMA_INVALID: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'The values schema document is invalid.',
+  },
+  VALUE_SCHEMA_LIMIT: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'The values schema exceeds an admission limit.',
+  },
   CHART_CACHE_MISS: {
     outcome: 'blocked',
     severity: 'error',

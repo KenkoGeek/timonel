@@ -59,3 +59,15 @@ export { ChartLock } from './registry/lock.js';
 export type { LockedDependency, DependencyFormat } from './registry/closure.js';
 
 export { ChartCache, CachedChart } from './registry/cache.js';
+
+export { ValueSchema } from './type-system/schema.js';
+export type {
+  SchemaType,
+  SchemaData,
+  SchemaProvenance,
+  UnknownReason,
+  UnknownRegion,
+  SchemaProperty,
+  SchemaConstraints,
+  SchemaNode,
+} from './type-system/schema-model.js';
