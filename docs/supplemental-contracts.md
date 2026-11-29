@@ -47,3 +47,19 @@ conservative TypeScript representation documented in value-types.md.
 
 See [Draft 7 validation](https://json-schema.org/draft-07/draft-handrews-json-schema-validation-01),
 [generated declarations](value-types.md) and [runtime validation](value-validation.md).
+
+## Imported fixture certification
+
+The end-to-end supplemental contract tests also use the four exact
+declaration profiles from the imported values certification fixtures:
+supported, partial, missing and contracted. They import original chart
+archives, compare generated declarations and digests, validate explicit
+values, preserve archive and lock identity, and replay cached charts
+after deleting the original archive. A missing schema can receive a
+complete root contract. Supplementing one unconstrained property in a
+partial schema does not resolve its other unknown regions.
+
+Certified Helm renders the supported and originally schema-less charts
+using validated values. The partial fixture contains an external
+reference and is deliberately not rendered by Helm: its schema loader
+may access external origins. No schema validation bypass is used.
