@@ -1,6 +1,7 @@
 import { stringify } from 'yaml';
-import { ChartDefinition, type NativeDependency } from '../contracts/chart.js';
+import { ChartDefinition, type ChartDependency } from '../contracts/chart.js';
 import { TimonelError } from '../contracts/diagnostics.js';
+import { ImportedChart } from '../importer/imported-chart.js';
 
 /** One generated chart file; relative path is rooted at the chart directory. */
 export interface NativeChartFile {
@@ -10,10 +11,13 @@ export interface NativeChartFile {
   readonly content: string;
 }
 
-function metadataForDependency(dependency: NativeDependency) {
+function metadataForDependency(dependency: ChartDependency) {
+  const metadata = ChartDefinition.is(dependency.chart)
+    ? dependency.chart.metadata
+    : dependency.chart.source;
   return {
-    name: dependency.chart.metadata.name,
-    version: dependency.chart.metadata.version,
+    name: metadata.name,
+    version: metadata.version,
     repository: '',
     ...(dependency.alias === undefined ? {} : { alias: dependency.alias }),
     ...(dependency.conditions?.length ? { condition: dependency.conditions.join(',') } : {}),
@@ -45,7 +49,7 @@ function visit(
     onChart(chart, directory);
     const seen = new Set<ChartDefinition>();
     for (const dependency of chart.dependencies) {
-      if (seen.has(dependency.chart)) continue;
+      if (!ChartDefinition.is(dependency.chart) || seen.has(dependency.chart)) continue;
       seen.add(dependency.chart);
       visit(
         dependency.chart,
@@ -78,6 +82,15 @@ export function visitNativeCharts(
  * Resource emission and packaging are separate compiler stages.
  */
 export function compileChartDefinitions(chart: ChartDefinition): readonly NativeChartFile[] {
+  visitNativeCharts(chart, (definition) => {
+    if (definition.dependencies.some((dependency) => ImportedChart.is(dependency.chart)))
+      throw new TimonelError('CHART_MIXED_FILES_REQUIRED');
+  });
+  return compileChartMetadata(chart);
+}
+
+/** @internal Serialize native metadata for both native-only and mixed trees. */
+export function compileChartMetadata(chart: ChartDefinition): readonly NativeChartFile[] {
   const files: NativeChartFile[] = [];
   visitNativeCharts(chart, (definition, directory) => {
     files.push(

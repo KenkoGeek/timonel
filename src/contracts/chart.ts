@@ -2,6 +2,7 @@ import { parse } from 'semver';
 import { types } from 'node:util';
 import { snapshotValues, type ChartValues } from './chart-values.js';
 import { TimonelError } from './diagnostics.js';
+import { ImportedChart } from '../importer/imported-chart.js';
 
 /** Authoring role; Helm represents umbrella charts as applications. */
 export type ChartKind = 'application' | 'library' | 'umbrella';
@@ -72,6 +73,15 @@ export interface NativeDependency {
   readonly importValues?: readonly ImportValue[];
 }
 
+/** A verified opaque imported chart with the same Helm dependency controls. */
+export interface ImportedDependency extends Omit<NativeDependency, 'chart'> {
+  /** Acquired and locked chart; not an unresolved URL or arbitrary archive. */
+  readonly chart: ImportedChart;
+}
+
+/** Ordered native or verified external dependency. */
+export type ChartDependency = NativeDependency | ImportedDependency;
+
 /** Native chart input with static data and explicitly owned child definitions. */
 export interface ChartOptions {
   /** Authoring role, not an arbitrary Helm apiVersion/type field. */
@@ -80,8 +90,8 @@ export interface ChartOptions {
   readonly metadata: ChartMetadata;
   /** Default values, including optional global and tags mappings. */
   readonly values?: ChartValues;
-  /** Local native dependencies in Helm evaluation order. */
-  readonly dependencies?: readonly NativeDependency[];
+  /** Native and verified external dependencies in Helm evaluation order. */
+  readonly dependencies?: readonly ChartDependency[];
 }
 
 function invalid(): never {
@@ -237,9 +247,19 @@ function metadataSnapshot(input: ChartMetadata): ChartMetadata {
   });
 }
 
-function dependencySnapshot(input: NativeDependency): NativeDependency {
+function dependencySnapshot(input: ChartDependency): ChartDependency {
   checkRecord(input);
-  if (!Object.hasOwn(input, 'chart') || !ChartDefinition.is(input.chart)) return invalid();
+  if (
+    !Object.hasOwn(input, 'chart') ||
+    (!ChartDefinition.is(input.chart) && !ImportedChart.is(input.chart))
+  )
+    return invalid();
+  if (
+    Reflect.ownKeys(input).some(
+      (key) => !['chart', 'alias', 'conditions', 'tags', 'importValues'].includes(String(key)),
+    )
+  )
+    invalid();
   if (input.alias !== undefined) checkName(input.alias);
   const conditions = copyStrings(input.conditions, (path) => checkPath(path));
   const tags = copyStrings(input.tags, (tag) => {
@@ -257,13 +277,15 @@ function dependencySnapshot(input: NativeDependency): NativeDependency {
     checkPath(entry.parent, true);
     return Object.freeze({ child: entry.child, parent: entry.parent });
   });
-  return Object.freeze({
-    chart: input.chart,
+  const options = {
     ...(input.alias === undefined ? {} : { alias: input.alias }),
     ...(conditions === undefined ? {} : { conditions }),
     ...(tags === undefined ? {} : { tags }),
     ...(importValues === undefined ? {} : { importValues: Object.freeze(importValues) }),
-  });
+  };
+  return ChartDefinition.is(input.chart)
+    ? Object.freeze({ chart: input.chart, ...options })
+    : Object.freeze({ chart: input.chart, ...options });
 }
 
 /**
@@ -281,8 +303,8 @@ export class ChartDefinition {
   readonly metadata: ChartMetadata;
   /** Deeply frozen defaults. */
   readonly values: ChartValues;
-  /** Ordered native dependencies. */
-  readonly dependencies: readonly NativeDependency[];
+  /** Ordered native and imported dependencies. */
+  readonly dependencies: readonly ChartDependency[];
 
   /**
    * Distinguish constructed, validated chart definitions from structural lookalikes.
@@ -306,11 +328,13 @@ export class ChartDefinition {
     this.kind = options.kind;
     this.metadata = metadataSnapshot(options.metadata);
     this.values = snapshotValues(options.values === undefined ? {} : options.values);
-    const dependencies: NativeDependency[] = [];
+    const dependencies: ChartDependency[] = [];
     const names = new Set<string>();
-    const children = new Map<string, ChartDefinition>();
+    const children = new Map<string, ChartDefinition | ImportedChart>();
     for (const dependency of copyArray(options.dependencies, dependencySnapshot) ?? []) {
-      const name = dependency.chart.metadata.name;
+      const name = ChartDefinition.is(dependency.chart)
+        ? dependency.chart.metadata.name
+        : dependency.chart.source.name;
       const identity = dependency.alias ?? name;
       if (names.has(identity) || (children.has(name) && children.get(name) !== dependency.chart))
         invalid();

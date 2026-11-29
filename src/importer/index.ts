@@ -1,19 +1,18 @@
 import { isAbsolute } from 'node:path';
 import { types } from 'node:util';
-import { diagnosticReport, TimonelError, type DiagnosticReport } from '../contracts/diagnostics.js';
+import { TimonelError } from '../contracts/diagnostics.js';
 import { isContentDigest, type ContentDigest } from '../compiler/digest.js';
 import { ChartLock } from '../registry/lock.js';
-import { ChartCache, type CachedChart } from '../registry/cache.js';
+import { ChartCache } from '../registry/cache.js';
 import { ValueSchema } from '../type-system/schema.js';
-import { applySupplementalContracts, type SupplementalContract } from '../type-system/contracts.js';
 import { generateValuesTypes, type GeneratedValuesTypes } from '../type-system/generator.js';
-import { validateValues } from '../type-system/validate.js';
-import type { ValuesValidationReport } from '../type-system/validation-model.js';
 import { HelmEngine } from '../integrations/helm/engine.js';
 import { acquireLocalChart, acquireRemoteChart } from '../integrations/helm/acquire.js';
 import { discoverRemoteSource } from '../integrations/helm/discovery.js';
 import type { RemoteTransportOptions } from '../integrations/helm/transport.js';
-import { snapshotSource, type ChartSource, type ResolvedChartSource } from './source.js';
+import { snapshotSource, type ChartSource } from './source.js';
+import { createImportedChart, ImportedChart } from './imported-chart.js';
+export { ImportedChart } from './imported-chart.js';
 
 /** Offline replay of a previously verified content lock, without a Helm executable. */
 export interface CachedChartSource {
@@ -82,90 +81,8 @@ function optionsSnapshot(options: ImportChartOptions): ImportChartOptions {
   return Object.freeze({ ...options, remote: snapshot });
 }
 
-const importedToken = Symbol('imported-chart');
-let openImportedChart: (cache: ChartCache, digest: ContentDigest) => Promise<ImportedChart>;
-
-/**
- * Verified chart content, exact source, dependency lock and schema coverage.
- * @remarks Original templates remain opaque. Incomplete coverage is not
- * permission to configure unknown values.
- */
-export class ImportedChart {
-  readonly #cached: CachedChart;
-  /** Immutable admitted values schema, or explicit missing-schema evidence. */
-  readonly schema: ValueSchema;
-  /** Coverage report; incomplete schemas produce a non-success outcome. */
-  readonly report: DiagnosticReport;
-
-  private constructor(token: typeof importedToken, cached: CachedChart, schema: ValueSchema) {
-    if (token !== importedToken) invalid();
-    this.#cached = cached;
-    this.schema = schema;
-    this.report = diagnosticReport(schema.complete ? [] : ['INCOMPLETE_EVIDENCE']);
-    Object.freeze(this);
-  }
-
-  static {
-    openImportedChart = async (cache, digest) => {
-      const cached = await cache.get(digest);
-      const schema = await ValueSchema.fromArchive(cached.readArchive(), cached.lock.source.digest);
-      return new ImportedChart(importedToken, cached, schema);
-    };
-  }
-
-  /** Test the private brand of an admitted import result. */
-  static is(value: unknown): value is ImportedChart {
-    return typeof value === 'object' && value !== null && #cached in value;
-  }
-
-  /** Exact pinned source metadata. */
-  get source(): ResolvedChartSource {
-    return this.#cached.lock.source;
-  }
-
-  /** Complete canonical dependency lock. */
-  get lock(): ChartLock {
-    return this.#cached.lock;
-  }
-
-  /** Return a defensive copy of the original archive. */
-  readArchive(): Uint8Array {
-    return this.#cached.readArchive();
-  }
-
-  /** Return a defensive copy of the original OCI manifest when present. */
-  readManifest(): Uint8Array | undefined {
-    return this.#cached.readManifest();
-  }
-
-  /**
-   * Return an authoring view with explicit supplemental schema coverage.
-   * @remarks Original chart bytes and lock remain unchanged. Reapply the
-   * same contracts after offline replay; contracts are not embedded in the lock.
-   */
-  withContracts(contracts: readonly SupplementalContract[]): ImportedChart {
-    return new ImportedChart(
-      importedToken,
-      this.#cached,
-      applySupplementalContracts(this.schema, contracts),
-    );
-  }
-
-  /** Validate supplied values without merging defaults or evaluating templates. */
-  validate(values: unknown): Promise<ValuesValidationReport> {
-    return validateValues(this.schema, values);
-  }
-
-  /** Serialize pins and coverage only, not bytes or credential material. */
-  toJSON(): object {
-    return {
-      source: this.source,
-      lock: this.lock,
-      provenance: this.schema.provenance,
-      unknownRegions: this.schema.unknownRegions,
-      report: this.report,
-    };
-  }
+async function openImportedChart(cache: ChartCache, digest: ContentDigest): Promise<ImportedChart> {
+  return createImportedChart(await cache.get(digest));
 }
 
 /**

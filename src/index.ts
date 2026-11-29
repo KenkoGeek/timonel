@@ -16,6 +16,8 @@ export {
   type ChartMaintainer,
   type ChartOptions,
   type NativeDependency,
+  type ImportedDependency,
+  type ChartDependency,
   type ImportValue,
 } from './contracts/chart.js';
 export type { ChartValue, ChartValues } from './contracts/chart-values.js';
@@ -96,3 +98,6 @@ export type {
 
 export { SupplementalContract, applySupplementalContracts } from './type-system/contracts.js';
 export type { SupplementalSchemaEvidence } from './type-system/schema-model.js';
+
+export { compileChartFiles, type ChartFile } from './compiler/chart.js';
+export type { ImportedChartFile } from './compiler/imported-dependencies.js';

@@ -159,6 +159,16 @@ const definitions = {
     severity: 'error',
     message: 'The dependency metadata is outside the supported lock profile.',
   },
+  CHART_MIXED_FILES_REQUIRED: {
+    outcome: 'invalid-input',
+    severity: 'error',
+    message: 'Mixed chart dependencies require the binary-aware chart file compiler.',
+  },
+  CHART_IMPORTED_VALUES_BLOCKED: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'Imported dependency values lack supported and validated configuration evidence.',
+  },
   CHART_FILE_COLLISION: {
     outcome: 'blocked',
     severity: 'error',

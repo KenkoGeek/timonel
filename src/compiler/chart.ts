@@ -3,9 +3,14 @@ import { type ChartDefinition } from '../contracts/chart.js';
 import { TimonelError } from '../contracts/diagnostics.js';
 import {
   compileChartDefinitions,
+  compileChartMetadata,
   visitNativeCharts,
   type NativeChartFile,
 } from './dependencies.js';
+import { importedDependencyFiles, type ImportedChartFile } from './imported-dependencies.js';
+
+/** Native text or verified opaque dependency archive. */
+export type ChartFile = NativeChartFile | ImportedChartFile;
 
 /**
  * Internal, trusted compiler stage producing already-lowered template files.
@@ -97,7 +102,15 @@ export function composeNativeChart(
   emit: NativeTemplateEmitter,
 ): readonly NativeChartFile[] {
   if (typeof emit !== 'function') invalid();
-  const files = Array.from(compileChartDefinitions(root));
+  return assembleTemplates(root, emit, compileChartDefinitions(root));
+}
+
+function assembleTemplates(
+  root: ChartDefinition,
+  emit: NativeTemplateEmitter,
+  metadata: readonly NativeChartFile[],
+): readonly NativeChartFile[] {
+  const files = Array.from(metadata);
   const cache = new Map<ChartDefinition, readonly NativeChartFile[]>();
   visitNativeCharts(root, (chart, directory) => {
     let templates = cache.get(chart);
@@ -110,4 +123,42 @@ export function composeNativeChart(
     }
   });
   return Object.freeze(files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)));
+}
+
+/**
+ * Compile metadata, defaults and opaque dependencies as binary-aware chart files.
+ * @param root - Validated native chart definition, optionally with imported dependencies.
+ * @returns Immutable sorted files with original external archive bytes and locks.
+ * @remarks No acquisition, template evaluation or filesystem publication. Native
+ * template lowering is separate. Unsupported imported configuration is blocked.
+ */
+export async function compileChartFiles(root: ChartDefinition): Promise<readonly ChartFile[]> {
+  const metadata = compileChartMetadata(root);
+  return sortMixed([...metadata, ...(await importedDependencyFiles(root))]);
+}
+
+function sortMixed(files: ChartFile[]): readonly ChartFile[] {
+  const seen = new Set<string>();
+  for (const file of files) {
+    if (seen.has(file.path)) throw new TimonelError('CHART_FILE_COLLISION');
+    seen.add(file.path);
+  }
+  for (const file of files) {
+    const parts = file.path.split('/');
+    for (let i = 1; i < parts.length; i++) {
+      if (seen.has(parts.slice(0, i).join('/'))) throw new TimonelError('CHART_FILE_COLLISION');
+    }
+  }
+  return Object.freeze(files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)));
+}
+
+/** @internal Assemble native templates and verified original external archives. */
+export async function composeMixedChart(
+  root: ChartDefinition,
+  emit: NativeTemplateEmitter,
+): Promise<readonly ChartFile[]> {
+  if (typeof emit !== 'function') invalid();
+  const metadata = compileChartMetadata(root);
+  const imported = await importedDependencyFiles(root);
+  return sortMixed([...assembleTemplates(root, emit, metadata), ...imported]);
 }
