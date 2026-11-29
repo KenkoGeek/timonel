@@ -14,7 +14,7 @@ A clear and concise description of what the bug is.
 
 Steps to reproduce the behavior:
 
-1. Run command `tl ...`
+1. Run the minimal reproduction
 2. With configuration `...`
 3. See error
 
@@ -28,12 +28,12 @@ What actually happened instead.
 
 ## Environment
 
-- **Timonel version**: [e.g., 0.1.0]
-- **Node.js version**: [e.g., 20.10.0]
-- **Package manager**: [e.g., pnpm 9.0.0]
+- **Timonel version**: [e.g., 4.0.0-dev]
+- **Node.js version**: [e.g., 24.15.0]
+- **Package manager**: [e.g., pnpm 10.34.5]
 - **Operating System**: [e.g., macOS 14.0, Ubuntu 22.04]
 - **Kubernetes version**: [e.g., 1.28.0]
-- **Helm version**: [e.g., 3.12.0]
+- **Helm version**: [e.g., 4.3.2]
 
 ## Code Sample
 

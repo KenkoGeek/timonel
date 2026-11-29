@@ -1,0 +1,24 @@
+{
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "eslint/max-lines": [
+      "error",
+      {
+        "max": 512,
+        "skipComments": true,
+        "skipBlankLines": true
+      }
+    ]
+  },
+  "ignorePatterns": [
+    ".specify/**",
+    "specs/**",
+    ".speckit-agent/**",
+    "node_modules/**",
+    "dist/**",
+    "coverage/**"
+  ]
+}

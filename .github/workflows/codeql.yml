@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - main
+      - next
   schedule:
     - cron: '17 8 * * 4' # Weekly on Thursday at 8:17 AM UTC
   workflow_dispatch:

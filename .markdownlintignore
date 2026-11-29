@@ -1,12 +1,8 @@
-CHANGELOG.md
 node_modules/
 **/node_modules/
 dist/
 coverage/
 .git/
-CHANGELOG.md
-examples/
-amazonq/
 
 # Local Spec Kit planning artifacts
 .specify/

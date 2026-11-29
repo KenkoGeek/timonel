@@ -21,14 +21,9 @@ charts/**/dist/
 __pycache__/
 .pytest_cache/
 .venv*
-.workflowforge/.venv/
 .python-version
-imports/
 cdk8s.out/
 DS_Store
-examples/**
-timonel.wiki/
-charts/**
 temp-test*
-tests/integration/__charts__/*
-docs/
+.tmp/
+*.tsbuildinfo
