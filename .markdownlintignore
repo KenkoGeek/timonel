@@ -7,3 +7,8 @@ coverage/
 CHANGELOG.md
 examples/
 amazonq/
+
+# Local Spec Kit planning artifacts
+.specify/
+specs/
+.speckit-agent/

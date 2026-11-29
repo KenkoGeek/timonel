@@ -90,6 +90,15 @@ export default [
     },
   },
   {
-    ignores: ['examples/**', 'dist/**', 'node_modules/**', '.workflowforge/**', '.pnpm-store/**'],
+    ignores: [
+      'examples/**',
+      'dist/**',
+      'node_modules/**',
+      '.workflowforge/**',
+      '.pnpm-store/**',
+      '.specify/**',
+      'specs/**',
+      '.speckit-agent/**',
+    ],
   },
 ];

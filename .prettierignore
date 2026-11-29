@@ -2,3 +2,8 @@ dist/
 node_modules/
 *.log
 pnpm-lock.yaml
+
+# Local Spec Kit planning artifacts
+.specify/
+specs/
+.speckit-agent/
