@@ -15,6 +15,7 @@ import {
   compileChartFiles,
   importChart,
   type ChartDependency,
+  type ChartFile,
   type ChartValues,
   type DiagnosticCode,
 } from 'timonel';
@@ -109,10 +110,18 @@ test('retains exact archive, manifest and provenance for repeated aliases and pl
   assert.ok(Object.isFrozen(files) && files.every(Object.isFrozen));
   await archive.lock.verify(archive.read(), archive.readManifest());
   const replay = await compileChartFiles(root);
-  assert.deepEqual(
-    replay.map((file) => [file.path, 'read' in file ? file.digest : sha256(file.content)]),
-    files.map((file) => [file.path, 'read' in file ? file.digest : sha256(file.content)]),
-  );
+  const snapshot = (file: ChartFile) =>
+    'read' in file
+      ? {
+          path: file.path,
+          bytes: file.read(),
+          manifest: file.readManifest(),
+          digest: file.digest,
+          lock: file.lock.serialize(),
+          schema: file.schema,
+        }
+      : { path: file.path, bytes: Buffer.from(file.content, 'utf8') };
+  assert.deepEqual(replay.map(snapshot), files.map(snapshot));
 });
 
 test('rejects mixed name and alias collisions and forged imported dependencies', async (t) => {

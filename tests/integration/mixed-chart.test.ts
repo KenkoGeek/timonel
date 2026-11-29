@@ -12,8 +12,9 @@ import {
   importChart,
   Template,
   valuesRef,
+  type ChartFile,
 } from 'timonel';
-import { composeMixedChart } from '../../dist/compiler/chart.js';
+import { composeMixedChart, type NativeTemplateEmitter } from '../../dist/compiler/chart.js';
 import { sha256 } from '../../dist/compiler/digest.js';
 
 interface ProbeValues {
@@ -146,7 +147,7 @@ test('Helm 4.3.2 renders and packages a three-level native and external tree', a
       ]),
     ]),
   ]);
-  const compiled = await composeMixedChart(root, (definition) =>
+  const emit: NativeTemplateEmitter = (definition) =>
     definition !== platform
       ? []
       : [
@@ -161,8 +162,8 @@ test('Helm 4.3.2 renders and packages a three-level native and external tree', a
             content:
               'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: native-probe\ndata:\n  results: |\n{{ include "mixed.probe" . | indent 4 }}\n',
           },
-        ],
-  );
+        ];
+  const compiled = await composeMixedChart(root, emit);
   const archive = compiled.find((file) => 'read' in file);
   assert.ok(archive && 'read' in archive);
   assert.equal(archive.path, 'charts/platform/charts/worker-1.2.3.tgz');
@@ -215,11 +216,60 @@ test('Helm 4.3.2 renders and packages a three-level native and external tree', a
     resources(run('template', 'fixture', join(dir, 'fleet-4.0.0.tgz'), '--dry-run=client')),
     rendered,
   );
+  const snapshot = (file: ChartFile) =>
+    'read' in file
+      ? {
+          path: file.path,
+          bytes: file.read(),
+          manifest: file.readManifest(),
+          digest: file.digest,
+          lock: file.lock.serialize(),
+          schema: file.schema,
+        }
+      : { path: file.path, bytes: Buffer.from(file.content, 'utf8') };
   const second = await compileChartFiles(root);
   assert.deepEqual(
-    second.map((file) => [file.path, 'read' in file ? file.digest : sha256(file.content)]),
-    compiled
-      .filter((file) => !file.path.includes('/templates/'))
-      .map((file) => [file.path, 'read' in file ? file.digest : sha256(file.content)]),
+    second.map(snapshot),
+    compiled.filter((file) => !file.path.includes('/templates/')).map(snapshot),
+  );
+
+  // Repeat the complete compiler stage, including deferred native templates,
+  // and materialize to a different directory. Compare actual bytes, not only
+  // digests or render equivalence.
+  const repeated = await composeMixedChart(root, emit);
+  assert.deepEqual(repeated.map(snapshot), compiled.map(snapshot));
+  const secondChartDir = join(dir, 'repeat', 'fleet');
+  for (const file of repeated) {
+    const target = join(secondChartDir, file.path);
+    await mkdir(dirname(target), { recursive: true });
+    if (file.path.endsWith('Chart.yaml'))
+      await mkdir(join(dirname(target), 'templates'), { recursive: true });
+    await writeFile(target, 'read' in file ? file.read() : file.content);
+    assert.deepEqual(await readFile(target), await readFile(join(chartDir, file.path)));
+  }
+  assert.match(run('lint', secondChartDir, '--strict', '--with-subcharts'), /0 chart\(s\) failed/);
+  assert.deepEqual(
+    resources(run('template', 'fixture', secondChartDir, '--dry-run=client')),
+    rendered,
+  );
+  const secondDestination = join(dir, 'repeat');
+  run('package', secondChartDir, '--destination', secondDestination);
+  const secondPackage = join(secondDestination, 'fleet-4.0.0.tgz');
+  assert.deepEqual(
+    resources(run('template', 'fixture', secondPackage, '--dry-run=client')),
+    rendered,
+  );
+  const firstPackageBytes = await readFile(join(dir, 'fleet-4.0.0.tgz'));
+  const secondPackageBytes = await readFile(secondPackage);
+  t.diagnostic('Composed artifacts compared byte-for-byte: ' + repeated.length);
+  t.diagnostic(
+    'Helm-repacked parent equality for this fixture: ' +
+      String(firstPackageBytes.equals(secondPackageBytes)),
+  );
+  t.diagnostic(
+    'Helm-repacked parent SHA-256: ' +
+      sha256(firstPackageBytes) +
+      ' / ' +
+      sha256(secondPackageBytes),
   );
 });
