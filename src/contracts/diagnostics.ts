@@ -305,6 +305,27 @@ const definitions = {
     severity: 'warning',
     message: 'Termination of the Helm subprocess could not be confirmed.',
   },
+  INSPECT_SCHEMA_EXTERNAL_REFERENCE: {
+    outcome: 'incomplete',
+    severity: 'warning',
+    message:
+      'Offline inspection cannot admit external schema resolution or unsupported schema scopes.',
+  },
+  INSPECT_LINT_FAILED: {
+    outcome: 'blocked',
+    severity: 'error',
+    message: 'Strict Helm lint did not pass.',
+  },
+  INSPECT_RENDER_FAILED: {
+    outcome: 'incomplete',
+    severity: 'warning',
+    message: 'A required client-side render sample could not be evaluated.',
+  },
+  INSPECT_RENDER_NONDETERMINISTIC: {
+    outcome: 'incomplete',
+    severity: 'warning',
+    message: 'Repeated client-side render samples differed in the same release mode.',
+  },
   POLICY_RENDER_INVALID: {
     outcome: 'blocked',
     severity: 'error',

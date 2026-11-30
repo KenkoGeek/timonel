@@ -36,8 +36,8 @@ are ignored. Limits are 16 MiB, 10,000 documents, 250,000 visited nodes
 and depth 128. This is not full Kubernetes schema validation, admission
 control, namespace discovery, or a guarantee of deployment safety.
 Raw render digests are integrity evidence, not a secrecy guarantee.
-Keep rendered inputs private. The trusted Helm adapter and CLI inspection
-integration are subsequent stages.
+Keep rendered inputs private. Use [inspect](inspect.md) to verify a
+registered artifact and evaluate actual certified Helm render samples.
 
 References: [Kubernetes object names](https://kubernetes.io/docs/concepts/overview/working-with-objects/names/),
 [Kubernetes Secrets](https://kubernetes.io/docs/concepts/configuration/secret/),

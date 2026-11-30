@@ -96,8 +96,9 @@ inspect them manually before removing them or retrying. Registered chart
 values and original source evidence can be sensitive; keep the registry private.
 
 The registry verifies against a rebuilt artifact, not arbitrary untrusted
-manifest JSON. Full standalone artifact admission, native construct synthesis,
-complete native chart packaging, and policy/inspection gates are separate
+manifest JSON. Use [inspect](inspect.md) for standalone admission against
+a separately trusted digest and client-side Helm/policy checks. Native
+construct synthesis and complete native chart packaging remain separate
 stages. A successful registration is not approval to install.
 
 See the [Node filesystem API](https://nodejs.org/api/fs.html),

@@ -133,3 +133,10 @@ export {
   type PolicyRuleResult,
   type PolicyReport,
 } from './policy/index.js';
+
+export {
+  inspectArtifact,
+  type InspectOptions,
+  type InspectReport,
+  type InspectRenderResult,
+} from './integrations/helm/render.js';
