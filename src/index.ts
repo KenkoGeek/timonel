@@ -24,7 +24,7 @@ export type { ChartValue, ChartValues } from './contracts/chart-values.js';
 export { compileChartDefinitions, type NativeChartFile } from './compiler/dependencies.js';
 
 export { Expression, literal, valuesRef, type ExpressionScalar } from './contracts/expressions.js';
-export { Template, TemplateHelper } from './contracts/template.js';
+export { Template, TemplateHelper, type HelperDefinition } from './contracts/template.js';
 export {
   compileTemplateProgram,
   serializeTemplates,
@@ -32,7 +32,12 @@ export {
 } from './compiler/templates/serialize.js';
 
 export { compileCdk8sChart } from './integrations/cdk8s/index.js';
-export { bindConfigMapData } from './integrations/cdk8s/config-map.js';
+export { conditionResource } from './integrations/cdk8s/resource-condition.js';
+export {
+  bindConfigMapData,
+  bindConfigMapHelper,
+  bindConditionalConfigMapData,
+} from './integrations/cdk8s/config-map.js';
 export {
   defineCustomResource,
   type CustomResourceOptions,

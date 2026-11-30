@@ -3,6 +3,7 @@ import { ChartDefinition, type ChartDependency } from '../contracts/chart.js';
 import { TimonelError } from '../contracts/diagnostics.js';
 import type { ChartValues } from '../contracts/chart-values.js';
 import { ImportedChart } from '../importer/imported-chart.js';
+import { collectNativeHelpers, nativeHelperFile } from './templates/native-helpers.js';
 
 /** One generated chart file; relative path is rooted at the chart directory. */
 export interface NativeChartFile {
@@ -84,7 +85,7 @@ export function visitNativeCharts(
 
 /**
  * Compile native chart metadata/defaults and vendored child definitions into
- * deterministic in-memory Chart.yaml and values.yaml files.
+ * deterministic in-memory Chart.yaml, values.yaml and declared helper files.
  *
  * @param chart - Root native chart definition.
  * @returns Immutable files, including each distinct native child per parent.
@@ -108,6 +109,9 @@ export function compileChartMetadata(
   rootValues: ChartValues = chart.values,
 ): readonly NativeChartFile[] {
   const files: NativeChartFile[] = [];
+  const definitions = new Set<ChartDefinition>();
+  visitNativeCharts(chart, (definition) => definitions.add(definition));
+  const helpers = collectNativeHelpers(definitions);
   visitNativeCharts(chart, (definition, directory) => {
     files.push(
       Object.freeze({
@@ -126,6 +130,14 @@ export function compileChartMetadata(
         content: serialize(directory === '' ? rootValues : definition.values),
       }),
     );
+    const helperFile = nativeHelperFile(definition, helpers);
+    if (helperFile !== undefined)
+      files.push(
+        Object.freeze({
+          path: directory + helperFile.path,
+          content: helperFile.content,
+        }),
+      );
   });
   return Object.freeze(files);
 }

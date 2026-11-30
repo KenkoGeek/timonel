@@ -43,13 +43,104 @@ Helpers accept one explicit expression argument; use an object for multiple
 named inputs. Their argument type is checked by TypeScript. The runtime
 boundary checks expression authenticity and argument count, not the erased
 generic type or external values schema. Helpers cannot implicitly capture
-root values or caller-local bindings. Names must be qualified, and conflicting
-definitions within a program are rejected. Global collisions across separate
-programs and charts remain a subsequent composition concern.
+root values or caller-local bindings. Names must be qualified. Standalone
+programs reject conflicting names within the program; native chart
+compilation also checks exact helper ownership across the native tree.
 
-The compiler accepts no raw template source. Full function families, pipeline
-composition, resource/field lowering, chart-wide helper coordination, and
-schema-generated values remain separate parity tasks.
+The compiler accepts no raw template source. General resource/field IR,
+full function families, pipelines and dynamic template operations remain
+separate parity gates.
+
+## Native helpers and library charts
+
+Declare a helper on its owning ChartDefinition using its branded definition.
+A library has definitions, not independently rendered resources.
+
+```typescript
+import { App, Chart } from 'cdk8s';
+import { KubeConfigMap } from 'cdk8s-plus-34/lib/imports/k8s.js';
+import {
+  ChartDefinition,
+  Component,
+  Expression,
+  Template,
+  TemplateHelper,
+  bindConfigMapHelper,
+  bindConditionalConfigMapData,
+  conditionResource,
+  compileChartFiles,
+  literal,
+  valuesRef,
+} from 'timonel';
+
+type Values = { enabled: boolean; message: string };
+const values = valuesRef<Values>();
+const helper = new TemplateHelper<string>('shared.message', (arg) => [
+  Template.let(Expression.upper(arg), (text) => [Template.emit(text)]),
+]);
+const shared = new ChartDefinition({
+  kind: 'library',
+  metadata: { name: 'shared', version: '1.0.0' },
+  helpers: [helper.definition()],
+});
+const root = new ChartDefinition({
+  kind: 'application',
+  metadata: { name: 'worker', version: '1.0.0' },
+  dependencies: [{ chart: shared }],
+  values: { enabled: true, message: 'worker' },
+});
+const resources = new Chart(new App(), 'worker');
+const config = new KubeConfigMap(resources, 'config', {
+  data: { result: 'placeholder', choice: 'placeholder' },
+});
+bindConfigMapHelper(config, 'result', helper, values.field('message'));
+bindConditionalConfigMapData(
+  config,
+  'choice',
+  values.field('enabled'),
+  values.field('message'),
+  literal('fallback'),
+);
+conditionResource(config, values.field('enabled'));
+const files = await compileChartFiles(root, undefined, [
+  new Component({ id: 'worker', chart: root, resources }),
+]);
+```
+
+Native helper definitions are emitted in compiler-owned
+`templates/_timonel-helpers.tpl` files. Logical qualified names must
+be unique across distinct native chart owners. Repeated placements of
+the same definition reuse the same emitted names. Stable native names
+use a reserved prefix and a SHA-256 of the logical name. References
+are matched by exact owned helper identity, not by strings. The helper
+receives the explicit caller argument, including a child chart's own
+values when provided. A disabled dependency does not supply its helpers;
+an executed missing invocation fails in Helm. Opaque imported templates
+remain trusted code; deliberate redefinition of the reserved namespace
+by an imported chart is not certified or prevented by this boundary.
+
+`Template.let(value, callback)` introduces a read-only lexical variable.
+Array and map ranges check the runtime collection kind before binding
+typed elements or keys. A missing or null collection retains Helm's
+empty-branch behavior. A wrong collection kind fails rendering. These
+checks do not validate every element's schema or field refinement.
+Nested callbacks may refer to outer owned bindings; leaked references
+are rejected at compile time. `Template.block(defaultHelper, argument,
+replacementHelper?)` models a named block with explicit typed replacement.
+Go's block is define plus template invocation. Timonel selects an explicit
+replacement by identity and lowers it as a named invocation, avoiding
+implicit name shadowing and Helm load-order-dependent overrides.
+This is an explicit block-composition profile, not certification of
+arbitrary dynamic Go-template redefinition.
+
+Resource conditions require a boolean result; conditional ConfigMap
+data bindings require strings in their selected branch. Suppressed
+resources still undergo normal synthesis and admission. Output delimiters
+are inside resource conditions, so omitted resources do not leave empty
+YAML documents. Helper output is included as a string, with JSON escaping,
+not re-evaluated as a template. General resource collections, arbitrary
+field types, schema-bound helper output, assignment and break/continue
+remain separate T096-T098/T089 parity work.
 
 ## References
 

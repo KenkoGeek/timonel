@@ -6,6 +6,7 @@ import { ImportedChart } from '../importer/imported-chart.js';
 import { ValueSchema } from '../type-system/schema.js';
 import { validateValues } from '../type-system/validate.js';
 import type { ValuesValidationReport } from '../type-system/validation-model.js';
+import { readHelperDefinition, type HelperDefinition } from './template.js';
 
 /** Authoring role; Helm represents umbrella charts as applications. */
 export type ChartKind = 'application' | 'library' | 'umbrella';
@@ -98,6 +99,8 @@ export interface ChartOptions {
   readonly valuesSchema?: ValueSchema;
   /** Native and verified external dependencies in Helm evaluation order. */
   readonly dependencies?: readonly ChartDependency[];
+  /** Explicit named helper definitions owned by this chart. */
+  readonly helpers?: readonly HelperDefinition[];
 }
 
 function invalid(): never {
@@ -313,6 +316,8 @@ export class ChartDefinition {
   readonly valuesSchema: ValueSchema | undefined;
   /** Ordered native and imported dependencies. */
   readonly dependencies: readonly ChartDependency[];
+  /** Immutable helper declarations owned by this chart. */
+  readonly helpers: readonly HelperDefinition[];
 
   /**
    * Distinguish constructed, validated chart definitions from structural lookalikes.
@@ -352,6 +357,14 @@ export class ChartDefinition {
     if (schema !== undefined && (!ValueSchema.is(schema) || schema.provenance.kind === 'missing'))
       throw new TimonelError('VALUE_SCHEMA_INVALID');
     this.valuesSchema = schema;
+    const helperNames = new Set<string>();
+    this.helpers =
+      copyArray(Object.hasOwn(options, 'helpers') ? options.helpers : undefined, (definition) => {
+        const helper = readHelperDefinition(definition);
+        if (helperNames.has(helper.name)) invalid();
+        helperNames.add(helper.name);
+        return definition;
+      }) ?? Object.freeze([]);
     const dependencies: ChartDependency[] = [];
     const names = new Set<string>();
     const children = new Map<string, ChartDefinition | ImportedChart>();

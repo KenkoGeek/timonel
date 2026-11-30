@@ -3,7 +3,8 @@ import type { Chart } from 'cdk8s';
 import { Component } from '../contracts/voyage.js';
 import type { ChartDefinition } from '../contracts/chart.js';
 import { TimonelError } from '../contracts/diagnostics.js';
-import { compileCdk8sChart } from '../integrations/cdk8s/index.js';
+import { compileCdk8sResources } from '../integrations/cdk8s/index.js';
+import { collectNativeHelpers } from './templates/native-helpers.js';
 import { visitNativeCharts, type NativeChartFile } from './dependencies.js';
 
 function invalid(): never {
@@ -48,6 +49,7 @@ export function nativeResourceEmitter(
 ): (chart: ChartDefinition) => Promise<readonly NativeChartFile[]> {
   const reachable = new Set<ChartDefinition>();
   visitNativeCharts(root, (chart) => reachable.add(chart));
+  const helpers = collectNativeHelpers(reachable);
   const byDefinition = new Map<ChartDefinition, Chart>();
   for (const component of components) {
     if (!reachable.has(component.chart)) invalid();
@@ -55,6 +57,6 @@ export function nativeResourceEmitter(
   }
   return async (chart) => {
     const resources = byDefinition.get(chart);
-    return resources === undefined ? Object.freeze([]) : compileCdk8sChart(resources);
+    return resources === undefined ? Object.freeze([]) : compileCdk8sResources(resources, helpers);
   };
 }

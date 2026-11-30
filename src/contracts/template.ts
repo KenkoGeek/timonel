@@ -1,3 +1,4 @@
+import { types } from 'node:util';
 import { Expression, lexicalBinding, readExpression, type ExpressionNode } from './expressions.js';
 import { TimonelError } from './diagnostics.js';
 
@@ -6,6 +7,9 @@ const CONSTRUCT = Symbol('template-construction');
 // accepts a caller-provided AST.
 let readOwnedTemplate: (value: Template) => TemplateNode;
 let createInvocation: (helper: HelperNode, argument: Expression<unknown>) => Template;
+let createDefinition: (helper: HelperNode) => HelperDefinition;
+let readDefinition: (value: HelperDefinition) => HelperNode;
+let readHelper: <T>(value: TemplateHelper<T>) => HelperNode;
 
 /** Internal helper definition, identified by object identity and qualified name. */
 export interface HelperNode {
@@ -19,6 +23,18 @@ export type TemplateNode =
   | Readonly<{ kind: 'emit'; value: ExpressionNode }>
   | Readonly<{ kind: 'invoke'; helper: HelperNode; argument: ExpressionNode }>
   | Readonly<{
+      kind: 'block';
+      fallback: HelperNode;
+      override: HelperNode | undefined;
+      argument: ExpressionNode;
+    }>
+  | Readonly<{
+      kind: 'let';
+      value: ExpressionNode;
+      binding: symbol;
+      body: readonly TemplateNode[];
+    }>
+  | Readonly<{
       kind: 'if';
       condition: ExpressionNode;
       body: readonly TemplateNode[];
@@ -26,6 +42,7 @@ export type TemplateNode =
     }>
   | Readonly<{
       kind: 'range';
+      collectionKind: 'array' | 'map';
       collection: ExpressionNode;
       key: symbol;
       item: symbol;
@@ -45,12 +62,20 @@ function invalid(): never {
 }
 
 function nodes(body: readonly Template[]): readonly TemplateNode[] {
-  if (!Array.isArray(body)) invalid();
-  return Object.freeze(
-    Array.from(body, (template) => {
-      return readOwnedTemplate(template);
-    }),
-  );
+  if (
+    !Array.isArray(body) ||
+    types.isProxy(body) ||
+    Object.getPrototypeOf(body) !== Array.prototype ||
+    Reflect.ownKeys(body).length !== body.length + 1
+  )
+    invalid();
+  const result: TemplateNode[] = [];
+  for (let index = 0; index < body.length; index++) {
+    const slot = Object.getOwnPropertyDescriptor(body, String(index));
+    if (!slot?.enumerable || !Object.hasOwn(slot, 'value')) invalid();
+    result.push(readOwnedTemplate(slot.value));
+  }
+  return Object.freeze(result);
 }
 
 /**
@@ -133,6 +158,7 @@ export class Template {
     const item = Symbol('item');
     return new Template(CONSTRUCT, {
       kind: 'range',
+      collectionKind: 'array',
       collection: expression,
       key,
       item,
@@ -157,11 +183,55 @@ export class Template {
     const item = Symbol('item');
     return new Template(CONSTRUCT, {
       kind: 'range',
+      collectionKind: 'map',
       collection: expression,
       key,
       item,
       body: nodes(body(lexicalBinding<E>(item), lexicalBinding<string>(key))),
       otherwise: nodes(otherwise),
+    });
+  }
+
+  /**
+   * Render a named block with an explicit typed replacement, if supplied.
+   * @param fallback - Default helper definition.
+   * @param argument - Deferred input shared by both implementations.
+   * @param replacement - Explicit override of the same input contract.
+   * @remarks Go's block is define plus template. The compiler resolves the
+   * replacement by identity rather than relying on ambiguous name shadowing.
+   */
+  static block<T>(
+    fallback: TemplateHelper<T>,
+    argument: Expression<T>,
+    replacement?: TemplateHelper<T>,
+  ): Template {
+    const base = readHelper(fallback);
+    const override = replacement === undefined ? undefined : readHelper(replacement);
+    if (override !== undefined && override.name === base.name) invalid();
+    return new Template(CONSTRUCT, {
+      kind: 'block',
+      fallback: base,
+      override,
+      argument: readExpression(argument),
+    });
+  }
+
+  /**
+   * Introduce a read-only lexical Helm variable within a structured body.
+   * @param value - Deferred initializer evaluated once at render time.
+   * @param body - Authoring callback with an explicit typed binding.
+   */
+  static let<V>(
+    value: Expression<V>,
+    body: (binding: Expression<V>) => readonly Template[],
+  ): Template {
+    const initializer = readExpression(value);
+    const binding = Symbol('let');
+    return new Template(CONSTRUCT, {
+      kind: 'let',
+      value: initializer,
+      binding,
+      body: nodes(body(lexicalBinding<V>(binding))),
     });
   }
 
@@ -189,6 +259,39 @@ export class Template {
 }
 
 /**
+ * An immutable, compiler-owned helper declaration for a native chart.
+ * @remarks Obtain this declaration through TemplateHelper.definition().
+ * No caller-provided template source or AST is accepted.
+ */
+export class HelperDefinition {
+  readonly #helper: HelperNode;
+
+  private constructor(token: typeof CONSTRUCT, helper: HelperNode) {
+    if (token !== CONSTRUCT) invalid();
+    this.#helper = helper;
+    Object.freeze(this);
+  }
+
+  static {
+    createDefinition = (helper) => new HelperDefinition(CONSTRUCT, helper);
+    readDefinition = (value) => {
+      if (typeof value !== 'object' || value === null || !(#helper in value)) return invalid();
+      return value.#helper;
+    };
+  }
+
+  /** The logical qualified helper name; native lowering derives a stable emitted name. */
+  get name(): string {
+    return this.#helper.name;
+  }
+}
+
+/** @internal Read a genuine helper declaration without dispatching to getters. */
+export function readHelperDefinition(value: HelperDefinition): HelperNode {
+  return readDefinition(value);
+}
+
+/**
  * A reusable named Helm template with an explicit typed argument.
  *
  * @typeParam T - Input contract; an object can group multiple named inputs.
@@ -201,6 +304,13 @@ export class TemplateHelper<T> {
   // Invariant because helper inputs are consumed by the implementation.
   declare protected readonly argumentType: (value: T) => T;
   readonly #definition: HelperNode;
+
+  static {
+    readHelper = (value) => {
+      if (typeof value !== 'object' || value === null || !(#definition in value)) return invalid();
+      return value.#definition;
+    };
+  }
 
   /**
    * @param name - Qualified Helm template name, such as fleet.worker.
@@ -225,6 +335,14 @@ export class TemplateHelper<T> {
   }
 
   /**
+   * Declare this helper on an explicit native chart, including a library chart.
+   * @returns A branded definition retaining the exact helper identity.
+   */
+  definition(): HelperDefinition {
+    return createDefinition(this.#definition);
+  }
+
+  /**
    * Invoke the helper with one expression of the declared input type.
    * @param argument - Explicit input, evaluated in the caller's lexical scope.
    * @returns A structured invocation fragment.
@@ -239,4 +357,17 @@ export class TemplateHelper<T> {
 /** @internal Read only compiler-owned template nodes. */
 export function readTemplate(value: Template): TemplateNode {
   return readOwnedTemplate(value);
+}
+
+/** @internal Construct an invocation from the owned helper, not a caller override. */
+export function readHelperInvocation<T>(
+  helper: TemplateHelper<T>,
+  argument: Expression<T>,
+): TemplateNode {
+  return readOwnedTemplate(createInvocation(readHelper(helper), argument));
+}
+
+/** @internal Snapshot a dense array of owned fragments without invoking accessors. */
+export function readTemplates(value: readonly Template[]): readonly TemplateNode[] {
+  return nodes(value);
 }

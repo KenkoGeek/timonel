@@ -11,6 +11,8 @@ import { validateValues } from '../../type-system/validate.js';
 import { snapshotMapping, type ChartValues } from '../../contracts/chart-values.js';
 import { TimonelError } from '../../contracts/diagnostics.js';
 import type { NativeChartFile } from '../../compiler/dependencies.js';
+import type { HelperRegistry } from '../../compiler/templates/serialize.js';
+import { renderConditionalResource } from './resource-condition.js';
 
 // Capture upstream synthesis rather than dispatching to caller overrides.
 const synthesizeChart = Chart.prototype.toJson;
@@ -50,6 +52,14 @@ function identity(apiVersion: unknown, kind: unknown, name: unknown, namespace: 
  * data bindings preserve deferred Helm string expressions.
  */
 export async function compileCdk8sChart(chart: Chart): Promise<readonly NativeChartFile[]> {
+  return compileCdk8sResources(chart, new Map());
+}
+
+/** @internal Synthesize native resources with verified chart-wide helper ownership. */
+export async function compileCdk8sResources(
+  chart: Chart,
+  registry: HelperRegistry,
+): Promise<readonly NativeChartFile[]> {
   if (
     types.isProxy(chart) ||
     !(chart instanceof Chart) ||
@@ -116,9 +126,9 @@ export async function compileCdk8sChart(chart: Chart): Promise<readonly NativeCh
     const admission = customResourceAdmission(source);
     if (admission !== undefined) validations.push({ schema: admission.schema, resource });
     else assertTypedBuiltinManifest(resource);
-    const bound = renderBoundConfigMap(source, resource);
+    const bound = renderBoundConfigMap(source, resource, registry);
     if (bound !== undefined) {
-      documents.push(bound);
+      documents.push(renderConditionalResource(source, '\n---\n' + bound + '\n'));
       continue;
     }
     const yaml = stringify(resource, {
@@ -132,7 +142,9 @@ export async function compileCdk8sChart(chart: Chart): Promise<readonly NativeCh
     // Helm parses actions before evaluating them. Emit the entire static
     // document as an escaped Go string argument; embedded delimiters cannot
     // become new template actions, including in keys or multiline payloads.
-    documents.push('{{ print ' + JSON.stringify(yaml) + ' }}');
+    documents.push(
+      renderConditionalResource(source, '\n---\n{{ print ' + JSON.stringify(yaml) + ' }}\n'),
+    );
   }
   if (admitted.size !== 0) return invalid();
   for (const { schema, resource } of validations) {
@@ -141,6 +153,6 @@ export async function compileCdk8sChart(chart: Chart): Promise<readonly NativeCh
   }
   if (!documents.length) return Object.freeze([]);
   return Object.freeze([
-    Object.freeze({ path: 'templates/resources.yaml', content: documents.join('\n---\n') + '\n' }),
+    Object.freeze({ path: 'templates/resources.yaml', content: documents.join('') + '\n' }),
   ]);
 }

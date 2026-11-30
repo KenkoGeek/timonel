@@ -124,3 +124,15 @@ alongside native Kubernetes resources. This is client-side render evidence,
 not installation or lifecycle evidence for the CRD definition. It does not
 certify general resource field expressions, all structural Kubernetes schemas
 or full Helm runtime values schema enforcement; those have separate gates.
+
+## Conditional resources and native helper bindings
+
+Use `conditionResource(resource, condition)` to omit an existing typed
+resource at Helm render time. The condition must be a boolean expression;
+the resource still undergoes synthesis and admission even when omitted.
+For existing ConfigMap string data, `bindConditionalConfigMapData` selects
+one of two string expressions, and `bindConfigMapHelper` emits the text
+of an explicitly declared native helper. Helper-aware compilation uses
+`compileChartFiles` with native chart components and declarations;
+standalone `compileCdk8sChart` has no chart-wide helper registry and
+rejects helper invocations. See [deferred expressions](expressions.md).

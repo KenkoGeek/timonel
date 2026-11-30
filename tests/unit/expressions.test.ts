@@ -14,7 +14,7 @@ test('lowers typed expressions deterministically without evaluating values', () 
   const first = serializeTemplates(expressionTree());
   assert.equal(first, serializeTemplates(expressionTree()));
   assert.match(first, /\$\.Values/);
-  assert.match(first, /\{\{ range \$tl0, \$tl1 := /);
+  assert.match(first, /\{\{ range \$tl\d+, \$tl\d+ := /);
   assert.match(first, /\{\{ with \$tl/);
   assert.match(first, /\{\{ else \}\}/);
 });
