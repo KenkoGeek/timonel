@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { KubeJob } from 'cdk8s-plus-34/lib/imports/k8s.js';
@@ -14,6 +13,7 @@ import {
   valuesRef,
 } from 'timonel';
 import { lifecycleFixture } from '../fixtures/native/lifecycle.ts';
+import { connectDisposableCluster } from './support/cluster.ts';
 
 interface HookRun {
   name: string;
@@ -29,86 +29,18 @@ const group = 'fixtures.timonel.example';
 
 test('T084 real lifecycle on an isolated disposable Kubernetes cluster', async (t) => {
   const {
-    TIMONEL_TEST_HELM: helm,
-    TIMONEL_TEST_RUN_DIR: base,
-    TIMONEL_TEST_CLUSTER: cluster,
-    TIMONEL_TEST_WORKLOAD_IMAGE: image,
-    KUBECONFIG: config,
-  } = process.env;
-  assert.ok(
-    helm &&
-      isAbsolute(helm) &&
-      base &&
-      isAbsolute(base) &&
-      cluster &&
-      /^timonel-t084-[0-9a-f]{12}$/.test(cluster),
-  );
-  assert.equal(config, join(base, 'kubeconfig'));
-  assert.equal(image, 'timonel-fixture/busybox:' + cluster);
-  assert.ok(config && image);
-  const context = 'kind-' + cluster;
-  const ns = 'lifecycle';
+    helm,
+    base,
+    image,
+    namespace: ns,
+    kube,
+    kubeInput,
+    h,
+  } = connectDisposableCluster('lifecycle');
   const checkpoint = (message: string) => {
     console.log('CHECKPOINT: ' + message);
     t.diagnostic(message);
   };
-  const env = {
-    PATH: process.env.PATH ?? '/usr/bin:/bin',
-    HOME: base,
-    KUBECONFIG: config,
-    HELM_NO_PLUGINS: '1',
-    HELM_CACHE_HOME: join(base, 'cache'),
-    HELM_CONFIG_HOME: join(base, 'config'),
-    HELM_DATA_HOME: join(base, 'data'),
-  };
-  const exec = (exe: string, args: string[], input?: string) =>
-    execFileSync(exe, args, {
-      env,
-      cwd: base,
-      encoding: 'utf8',
-      timeout: 180000,
-      maxBuffer: 8 * 1024 * 1024,
-      ...(input === undefined ? {} : { input }),
-    });
-  const kube = (...args: string[]) =>
-    exec('kubectl', [
-      '--kubeconfig',
-      config,
-      '--context',
-      context,
-      '--namespace',
-      ns,
-      '--request-timeout=90s',
-      ...args,
-    ]);
-  const h = (...args: string[]) => {
-    const result = spawnSync(
-      helm,
-      [...args, '--kubeconfig', config, '--kube-context', context, '--namespace', ns],
-      {
-        env,
-        cwd: base,
-        encoding: 'utf8',
-        timeout: 180000,
-        maxBuffer: 8 * 1024 * 1024,
-      },
-    );
-    if (result.error) throw result.error;
-    if (result.status !== 0)
-      throw Object.assign(new Error('Helm ' + args[0] + ' failed: ' + result.stderr), {
-        stdout: result.stdout,
-        stderr: result.stderr,
-      });
-    return result.stdout + '\n' + result.stderr;
-  };
-  assert.equal(kube('config', 'get-contexts', '-o', 'name').trim(), context);
-  assert.equal(kube('config', 'current-context').trim(), context);
-  const version = JSON.parse(kube('version', '-o', 'json'));
-  assert.equal(version.serverVersion.gitVersion, 'v1.37.0');
-  const nodes = JSON.parse(kube('get', 'nodes', '-o', 'json'));
-  assert.equal(nodes.items.length, 1);
-  assert.equal(nodes.items[0].metadata.name, cluster + '-control-plane');
-  assert.equal(kube('get', '--raw', '/readyz').trim(), 'ok');
 
   const fixture = lifecycleFixture({ image });
   const v = valuesRef<{ mode: string; failHook: boolean }>();
@@ -223,24 +155,7 @@ test('T084 real lifecycle on an isolated disposable Kubernetes cluster', async (
       spec: { replicas, message: 'valid', routes: ['a'], unknown: 'pruned' },
     });
   const apply = (data: string) =>
-    exec(
-      'kubectl',
-      [
-        '--kubeconfig',
-        config,
-        '--context',
-        context,
-        '--namespace',
-        ns,
-        'create',
-        '--validate=ignore',
-        '-f',
-        '-',
-        '-o',
-        'json',
-      ],
-      data,
-    );
+    kubeInput(data, 'create', '--validate=ignore', '-f', '-', '-o', 'json');
   assert.throws(() => apply(resource(6)), /maximum|less than or equal to 5/i);
   const created = JSON.parse(apply(resource(2)));
   assert.equal(created.spec.replicas, 2);

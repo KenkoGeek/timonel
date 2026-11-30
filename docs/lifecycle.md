@@ -36,38 +36,42 @@ upgrade/uninstall; never use shared CRDs for destructive lifecycle tests.
 
 ## Local runtime certification
 
-The explicit test-only runner at tests/e2e/run-kind-lifecycle.sh uses a
-fresh random-named Kind cluster, an isolated kubeconfig and pinned Helm,
-Kind and Kubernetes images. The local certified platform is Darwin
-ARM64 with Docker. Supply absolute TIMONEL_TEST_KIND and
-TIMONEL_TEST_HELM paths and TIMONEL_TEST_DOCKER_CONTEXT. Build the
-project first. Preload the runner's pinned node and ARM64 BusyBox
-images; the workload image is imported locally and uses Never pull
-policy. The runner deletes its own cluster on exit.
+The reusable test-only runner creates a fresh randomly named Kind cluster
+for each selected repository E2E scenario. It checks pinned tool hashes,
+a local Docker Unix endpoint, ownership of the control-plane container,
+the published loopback API endpoint and a private single-context kubeconfig.
+Workloads use a locally loaded, architecture-pinned BusyBox image and
+do not mount service account credentials. Helm plugins and kubectl
+preferences are disabled. The test process receives a minimal environment.
+This is a trusted test harness, not a sandbox for untrusted test code.
 
-The runtime fixture verifies install, upgrade, rollback, test and delete
-hooks, weight order, successful/failed deletion policies and log output,
-CRD discovery, instance admission, pruning, status and served versions.
-The dedicated local scenario is not the full T113 reusable PR CI gate.
+### Reproducing the scenario
 
-### Reproducing the certified scenario
-
-After building the project and verifying the pinned tools and images,
-run the dedicated test explicitly:
+After building the project, acquire the pinned test tools and images:
 
 ```bash
-export TIMONEL_TEST_KIND="$PWD/.tmp/kind-0.33.0/kind"
-export TIMONEL_TEST_HELM="$PWD/.tmp/helm-4.3.2/darwin-arm64/helm"
+export TIMONEL_TEST_TOOL_DIR="$PWD/.tmp/kind-0.33.0"
 export TIMONEL_TEST_DOCKER_CONTEXT=desktop-linux
-bash tests/e2e/run-kind-lifecycle.sh
+bash tests/e2e/prepare-kind.sh
+export TIMONEL_TEST_KIND="$TIMONEL_TEST_TOOL_DIR/kind"
+export TIMONEL_TEST_KUBECTL="$TIMONEL_TEST_TOOL_DIR/kubectl"
+export TIMONEL_TEST_HELM="$PWD/.tmp/helm-4.3.2/darwin-arm64/helm"
+bash tests/e2e/run-kind.sh tests/e2e/helm-lifecycle.test.ts
 ```
 
-The local scenario passed with Helm 4.3.2, Kind 0.33.0 and Kubernetes
-1.37.0 on Darwin ARM64 with Docker. The test loaded the pinned ARM64
-BusyBox manifest using a single-platform archive, without external
-workload image pulls. Install, upgrade, rollback, two Helm test runs,
-failed-upgrade recovery, uninstall, CRD admission, pruning and status
-passed; the CRD and custom instance survived release removal. The
-disposable cluster was then deleted and its absence verified. This is
-a scoped runtime result, not certification of every Kubernetes version,
-CRD feature or lifecycle failure mode.
+The dedicated compatibility entry point, tests/e2e/run-kind-lifecycle.sh,
+runs the same lifecycle scenario. With no arguments, run-kind.sh
+discovers all top-level E2E test files and creates a separate cluster
+for each. Explicit local Docker context and absolute tool paths are
+required. No existing cluster or kubeconfig is accepted. Cleanup is
+verified on normal exit and attempted on INT/TERM; forced termination
+or provider failure can require manual cleanup of the named disposable
+cluster. The runner never deletes unrelated clusters.
+
+Helm 4.3.2, Kind 0.33.0, kubectl 1.37.0 and Kubernetes 1.37.0 are
+pinned. Darwin ARM64 is locally certified; Linux AMD64 is configured
+for the GitHub-hosted CI runner, not locally certified. The lifecycle
+scenario covers install, upgrade, rollback, twice-run Helm tests,
+failed-upgrade recovery, uninstall, CRD admission, pruning and status.
+It confirms that the CRD and custom instance survive release removal.
+The full Fleet installation scenario is added by subsequent tasks.

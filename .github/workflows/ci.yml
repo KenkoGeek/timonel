@@ -24,6 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
@@ -33,10 +35,13 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm build
+      - run: pnpm typecheck:consumer
       - run: "set -eu\ndir=\"$RUNNER_TEMP/timonel-helm-4.3.2\"\nmkdir -p \"$dir\"\ncurl --fail --silent --show-error --location
           --retry 3 https://get.helm.sh/helm-v4.3.2-linux-amd64.tar.gz -o \"$dir/helm.tar.gz\"\necho \"d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983\
-          \  $dir/helm.tar.gz\" | sha256sum --check -\ntar -xzf \"$dir/helm.tar.gz\" -C \"$dir\" linux-amd64/helm\nTIMONEL_TEST_HELM=\"\
-          $dir/linux-amd64/helm\" node --test tests/unit/helm-engine.test.ts tests/integration/helm-engine.test.ts"
+          \  $dir/helm.tar.gz\" | sha256sum --check -\ntar -xzf \"$dir/helm.tar.gz\" -C \"$dir\" linux-amd64/helm\necho \"\
+          TIMONEL_TEST_HELM=$dir/linux-amd64/helm\" >> \"$GITHUB_ENV\""
+      - run: node --test tests/unit/*.test.ts
+      - run: node --test tests/integration/*.test.ts
       - run: pnpm format:check
         if: matrix.node == '24.15.0'
       - run: pnpm md:lint
@@ -51,6 +56,28 @@ jobs:
           - '26'
       fail-fast: false
     timeout-minutes: 15
+  kind-installation:
+    name: Disposable Kind installation regression
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.15.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --strict-peer-dependencies
+      - run: pnpm build
+      - run: "set -eu\ndir=\"$RUNNER_TEMP/timonel-helm-4.3.2\"\nmkdir -p \"$dir\"\ncurl --fail --silent --show-error --location
+          --retry 3 https://get.helm.sh/helm-v4.3.2-linux-amd64.tar.gz -o \"$dir/helm.tar.gz\"\necho \"d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983\
+          \  $dir/helm.tar.gz\" | sha256sum --check -\ntar -xzf \"$dir/helm.tar.gz\" -C \"$dir\" linux-amd64/helm\necho \"\
+          TIMONEL_TEST_HELM=$dir/linux-amd64/helm\" >> \"$GITHUB_ENV\""
+      - run: "set -euo pipefail\nexport TIMONEL_TEST_TOOL_DIR=\"$RUNNER_TEMP/timonel-kind\"\nexport TIMONEL_TEST_DOCKER_CONTEXT=default\n\
+          bash tests/e2e/prepare-kind.sh\nexport TIMONEL_TEST_KIND=\"$TIMONEL_TEST_TOOL_DIR/kind\"\nexport TIMONEL_TEST_KUBECTL=\"\
+          $TIMONEL_TEST_TOOL_DIR/kubectl\"\nbash tests/e2e/run-kind.sh"
+    timeout-minutes: 30
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
