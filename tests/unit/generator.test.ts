@@ -43,7 +43,7 @@ test('generates deterministic declarations for nested objects, arrays, nullable 
   assert.equal(first.declaration, second.declaration);
   assert.equal(first.digest, sha256(first.declaration));
   assert.ok(first.complete && Object.isFrozen(first));
-  assert.match(first.declaration, /export interface Values/);
+  assert.match(first.declaration, /export type Values = \{/);
   assert.match(first.declaration, /readonly "mode": \(string & \("fast" \| "safe"\)\)/);
   assert.match(first.declaration, /readonly "secret"\?: string/);
 });
@@ -120,11 +120,15 @@ test('compiles valid and invalid consumers against actual generated TypeScript d
   await writeFile(
     join(directory, 'consumer.ts'),
     `import type { Values } from './values.js';
+import { ChartDefinition, valuesRef, type ChartValues } from 'timonel';
 const valid: Values = {
  mode:'fast',port:8080,hosts:[{name:'a',weight:null}],variant:null,
  intersection:{a:'x',b:true},labels:{team:'infra'},'quoted"\\nkey':'safe',
 };
-void valid;
+const native: ChartValues = valid;
+const chart = new ChartDefinition({kind:'application',metadata:{name:'typed',version:'1.0.0'},values:valid});
+const port = valuesRef<Values>().field('port');
+void [native,chart,port];
 // @ts-expect-error invalid enum member
 const wrongEnum: Values = {...valid,mode:'unsafe'};
 // @ts-expect-error required property

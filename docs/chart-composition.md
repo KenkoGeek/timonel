@@ -161,7 +161,12 @@ effective values. The supplied schema validates authored mappings, not
 automatically coalesced upstream defaults or values introduced at deploy
 time. It is not yet emitted as a native `values.schema.json` artifact.
 The `ChartValues` mapping does not statically enforce schema-specific
-properties; use generated values types and runtime validation.
+properties. Use the type alias produced by
+[generateValuesTypes](value-schema.md) for schema-derived defaults and
+`valuesRef<Values>()`, and runtime validation for refinements and exact
+membership. Authored null is not a guarantee of effective Helm null:
+Helm can remove a key during coalescence, including a required nullable
+property. Native packaged schema enforcement (T083) remains separate.
 
 When a dependency subtree needs schema or imported-value validation,
 `import-values`, unsupported null overrides in inherited configuration,
