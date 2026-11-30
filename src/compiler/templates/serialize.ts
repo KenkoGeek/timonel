@@ -1,5 +1,10 @@
 import { type ExpressionNode } from '../../contracts/expressions.js';
-import { Template, type HelperNode, type TemplateNode } from '../../contracts/template.js';
+import {
+  readTemplate,
+  type Template,
+  type HelperNode,
+  type TemplateNode,
+} from '../../contracts/template.js';
 import { TimonelError } from '../../contracts/diagnostics.js';
 
 interface Scope {
@@ -141,10 +146,7 @@ class TemplateSerializer {
  */
 export function compileTemplateProgram(templates: readonly Template[]): CompiledTemplateProgram {
   if (!Array.isArray(templates)) return invalid();
-  const nodes = Array.from(templates, (template) => {
-    if (!Template.is(template)) return invalid();
-    return template.ast;
-  });
+  const nodes = Array.from(templates, readTemplate);
   return new TemplateSerializer().compile(nodes);
 }
 

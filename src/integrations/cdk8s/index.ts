@@ -1,12 +1,35 @@
-import { App, Chart } from 'cdk8s';
+import { App, Chart, type ApiObject } from 'cdk8s';
+import { assertTypedResources } from './compat/admission.js';
+import { assertTypedBuiltinManifest } from './compat/untyped-regions.js';
+import { types } from 'node:util';
 import { Construct } from 'constructs';
 import { stringify } from 'yaml';
-import { snapshotMapping } from '../../contracts/chart-values.js';
+import { customResourceAdmission } from './custom-resource.js';
+import type { ValueSchema } from '../../type-system/schema.js';
+import { validateValues } from '../../type-system/validate.js';
+import { snapshotMapping, type ChartValues } from '../../contracts/chart-values.js';
 import { TimonelError } from '../../contracts/diagnostics.js';
 import type { NativeChartFile } from '../../compiler/dependencies.js';
 
+// Capture upstream synthesis rather than dispatching to caller overrides.
+const synthesizeChart = Chart.prototype.toJson;
+
 function invalid(): never {
   throw new TimonelError('INVALID_INPUT');
+}
+
+function identity(apiVersion: unknown, kind: unknown, name: unknown, namespace: unknown): string {
+  if (
+    typeof apiVersion !== 'string' ||
+    !apiVersion ||
+    typeof kind !== 'string' ||
+    !kind ||
+    typeof name !== 'string' ||
+    !name ||
+    (namespace !== undefined && typeof namespace !== 'string')
+  )
+    return invalid();
+  return JSON.stringify([apiVersion, kind, name, namespace ?? null]);
 }
 
 /**
@@ -16,27 +39,63 @@ function invalid(): never {
  * @returns Immutable resource files in upstream synthesis order; an empty chart
  * emits no files.
  * @throws TimonelError for invalid scope, synthesis failure or invalid data.
- * @remarks Uses the native Chart.toJson() API, including upstream resolution,
+ * @remarks Uses the upstream Chart.prototype.toJson implementation, not caller
+ * overrides, including upstream resolution,
  * validation, and dependency ordering. Does not create an App, a Chart, or
  * resources, nor mutate the cluster or write files. Nested/sibling charts are
  * synthesized separately. Static values remain data even if they contain
- * Go-template delimiters. Deferred resource fields are a separate IR stage.
+ * Go-template delimiters. Registered custom resources are checked using the
+ * bounded schema validator before output is returned. Deferred resource fields
+ * are a separate IR stage.
  */
-export function compileCdk8sChart(chart: Chart): readonly NativeChartFile[] {
-  if (!Construct.isConstruct(chart) || !Chart.isChart(chart)) return invalid();
+export async function compileCdk8sChart(chart: Chart): Promise<readonly NativeChartFile[]> {
+  if (
+    types.isProxy(chart) ||
+    !(chart instanceof Chart) ||
+    !Construct.isConstruct(chart) ||
+    !Chart.isChart(chart)
+  )
+    return invalid();
   let synthesized: unknown;
   try {
     if (!(App.of(chart) instanceof App)) return invalid();
   } catch {
     return invalid();
   }
+  const before = assertTypedResources(chart);
   try {
-    synthesized = chart.toJson();
+    synthesized = synthesizeChart.call(chart);
   } catch {
     throw new TimonelError('OPERATION_FAILED');
   }
 
-  if (!Array.isArray(synthesized)) return invalid();
+  const after = assertTypedResources(chart);
+  const beforeSet = new Set(before);
+  if (
+    after.length !== before.length ||
+    after.some((resource) => !beforeSet.has(resource)) ||
+    !Array.isArray(synthesized) ||
+    synthesized.length !== after.length
+  )
+    return invalid();
+  const admitted = new Map<string, ApiObject>();
+  for (const resource of after) {
+    const custom = customResourceAdmission(resource);
+    if (custom && (custom.apiVersion !== resource.apiVersion || custom.kind !== resource.kind))
+      return invalid();
+    const key = identity(
+      resource.apiVersion,
+      resource.kind,
+      resource.name,
+      resource.metadata.namespace,
+    );
+    if (admitted.has(key)) return invalid();
+    admitted.set(key, resource);
+  }
+  const validations: {
+    schema: ValueSchema;
+    resource: ChartValues;
+  }[] = [];
   const documents: string[] = [];
   for (const candidate of synthesized) {
     const resource = snapshotMapping(candidate);
@@ -49,14 +108,13 @@ export function compileCdk8sChart(chart: Chart): readonly NativeChartFile[] {
     )
       return invalid();
     const metadata = snapshotMapping(resource.metadata);
-    const name = metadata.name;
-    const generateName = metadata.generateName;
-    if (
-      !(typeof name === 'string' && name.length > 0) &&
-      !(typeof generateName === 'string' && generateName.length > 0)
-    )
-      return invalid();
-
+    const key = identity(resource.apiVersion, resource.kind, metadata.name, metadata.namespace);
+    const source = admitted.get(key);
+    if (source === undefined) return invalid();
+    admitted.delete(key);
+    const admission = customResourceAdmission(source);
+    if (admission !== undefined) validations.push({ schema: admission.schema, resource });
+    else assertTypedBuiltinManifest(resource);
     const yaml = stringify(resource, {
       aliasDuplicateObjects: false,
       lineWidth: 0,
@@ -69,6 +127,11 @@ export function compileCdk8sChart(chart: Chart): readonly NativeChartFile[] {
     // document as an escaped Go string argument; embedded delimiters cannot
     // become new template actions, including in keys or multiline payloads.
     documents.push('{{ print ' + JSON.stringify(yaml) + ' }}');
+  }
+  if (admitted.size !== 0) return invalid();
+  for (const { schema, resource } of validations) {
+    const report = await validateValues(schema, resource);
+    if (!report.valid) throw new TimonelError('INVALID_INPUT');
   }
   if (!documents.length) return Object.freeze([]);
   return Object.freeze([

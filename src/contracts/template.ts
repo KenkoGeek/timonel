@@ -4,6 +4,7 @@ import { TimonelError } from './diagnostics.js';
 const CONSTRUCT = Symbol('template-construction');
 // Module-local factory initialized by Template; no reflective public entry point
 // accepts a caller-provided AST.
+let readOwnedTemplate: (value: Template) => TemplateNode;
 let createInvocation: (helper: HelperNode, argument: Expression<unknown>) => Template;
 
 /** Internal helper definition, identified by object identity and qualified name. */
@@ -47,8 +48,7 @@ function nodes(body: readonly Template[]): readonly TemplateNode[] {
   if (!Array.isArray(body)) invalid();
   return Object.freeze(
     Array.from(body, (template) => {
-      if (!Template.is(template)) return invalid();
-      return template.ast;
+      return readOwnedTemplate(template);
     }),
   );
 }
@@ -82,6 +82,10 @@ export class Template {
   }
 
   static {
+    readOwnedTemplate = (value) => {
+      if (typeof value !== 'object' || value === null || !(#node in value)) return invalid();
+      return value.#node;
+    };
     createInvocation = (helper, argument) =>
       new Template(CONSTRUCT, { kind: 'invoke', helper, argument: readExpression(argument) });
   }
@@ -230,4 +234,9 @@ export class TemplateHelper<T> {
     if (arguments.length !== 1) invalid();
     return createInvocation(this.#definition, argument);
   }
+}
+
+/** @internal Read only compiler-owned template nodes. */
+export function readTemplate(value: Template): TemplateNode {
+  return readOwnedTemplate(value);
 }

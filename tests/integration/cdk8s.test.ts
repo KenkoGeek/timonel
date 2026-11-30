@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import test from 'node:test';
 import { parseAllDocuments } from 'yaml';
-import { ChartDefinition, compileChartDefinitions, compileCdk8sChart } from 'timonel';
+import { ChartDefinition, Component, compileChartFiles, defineCustomResource } from 'timonel';
+import { Widget, widgetOptions } from '../fixtures/native/custom-widget.ts';
 import { cdk8sFixture } from '../fixtures/native/cdk8s-chart.ts';
 
 function identity(value: unknown): string {
@@ -31,15 +32,22 @@ test('Helm renders native cdk8s constructs without changing resource semantics',
     execFileSync(helm, args, { env, cwd: dir, encoding: 'utf8', timeout: 30_000 });
   assert.match(run('version', '--short'), /^v4\.3\.2\+g8346aaa/);
   const fixture = cdk8sFixture();
+  const createWidget = defineCustomResource(Widget, widgetOptions);
+  const widget = createWidget(fixture.chart, 'widget', {
+    replicas: 0,
+    message: '{{ fail "literal CRD data" }}' + String.fromCharCode(10) + 'second line',
+  });
+  widget.node.addDependency(fixture.config);
   const expected: unknown[] = fixture.chart.toJson();
   const definition = new ChartDefinition({
     kind: 'application',
     metadata: { name: 'fleet', version: '1.0.0' },
   });
-  for (const file of [
-    ...compileChartDefinitions(definition),
-    ...compileCdk8sChart(fixture.chart),
-  ]) {
+  const components = [new Component({ id: 'fleet', chart: definition, resources: fixture.chart })];
+  const files = await compileChartFiles(definition, undefined, components);
+  assert.deepEqual(await compileChartFiles(definition, undefined, components), files);
+  for (const file of files) {
+    assert.ok('content' in file);
     const path = join(chart, file.path);
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, file.content);
@@ -60,7 +68,7 @@ test('Helm renders native cdk8s constructs without changing resource semantics',
   const want = expected
     .map((value) => [identity(value), value] as const)
     .sort(([a], [b]) => a.localeCompare(b));
-  assert.equal(want.length, 4);
+  assert.equal(want.length, 5);
   assert.deepEqual(render(chart), want);
   assert.match(run('package', chart, '--destination', dir), /fleet-1\.0\.0\.tgz/);
   assert.deepEqual(render(join(dir, 'fleet-1.0.0.tgz')), want);

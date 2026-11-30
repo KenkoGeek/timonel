@@ -15,6 +15,7 @@ export type ExpressionNode =
 type FunctionName = 'eq' | 'not' | 'and' | 'or' | 'upper' | 'lower' | 'empty';
 
 const CONSTRUCT = Symbol('expression-construction');
+let readOwnedExpression: (value: Expression<unknown>) => ExpressionNode;
 let createBinding: <V>(id: symbol) => Expression<V>;
 type FieldKey<T> = T extends readonly unknown[]
   ? never
@@ -83,6 +84,10 @@ export class Expression<T> {
   }
 
   static {
+    readOwnedExpression = (value) => {
+      if (typeof value !== 'object' || value === null || !(#node in value)) return invalid();
+      return value.#node;
+    };
     createBinding = <V>(id: symbol): Expression<V> => {
       if (typeof id !== 'symbol') invalid();
       return new Expression<V>(CONSTRUCT, { kind: 'binding', id });
@@ -176,8 +181,7 @@ export function lexicalBinding<V>(id: symbol): Expression<V> {
 
 /** @internal Validate expression ownership at a lowering boundary. */
 export function readExpression(value: Expression<unknown>): ExpressionNode {
-  if (!Expression.is(value)) return invalid();
-  return value.ast;
+  return readOwnedExpression(value);
 }
 
 /**

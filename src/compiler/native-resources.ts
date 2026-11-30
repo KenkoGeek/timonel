@@ -45,7 +45,7 @@ export function snapshotComponents(input: unknown): readonly Component[] {
 export function nativeResourceEmitter(
   root: ChartDefinition,
   components: readonly Component[],
-): (chart: ChartDefinition) => readonly NativeChartFile[] {
+): (chart: ChartDefinition) => Promise<readonly NativeChartFile[]> {
   const reachable = new Set<ChartDefinition>();
   visitNativeCharts(root, (chart) => reachable.add(chart));
   const byDefinition = new Map<ChartDefinition, Chart>();
@@ -53,7 +53,7 @@ export function nativeResourceEmitter(
     if (!reachable.has(component.chart)) invalid();
     if (component.resources !== undefined) byDefinition.set(component.chart, component.resources);
   }
-  return (chart) => {
+  return async (chart) => {
     const resources = byDefinition.get(chart);
     return resources === undefined ? Object.freeze([]) : compileCdk8sChart(resources);
   };

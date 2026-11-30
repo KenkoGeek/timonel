@@ -32,6 +32,10 @@ export {
 } from './compiler/templates/serialize.js';
 
 export { compileCdk8sChart } from './integrations/cdk8s/index.js';
+export {
+  defineCustomResource,
+  type CustomResourceOptions,
+} from './integrations/cdk8s/custom-resource.js';
 
 export { Voyage, Component, type ComponentOptions } from './contracts/voyage.js';
 

@@ -12,7 +12,7 @@ import { compileCdk8sChart } from 'timonel';
 const app = new App();
 const chart = new Chart(app, 'application');
 // Add real typed constructs within this existing chart.
-const files = compileCdk8sChart(chart);
+const files = await compileCdk8sChart(chart);
 ```
 
 Static strings are rendered as data, not executed as Helm actions.
@@ -57,3 +57,31 @@ temporary bridge and remove its version-specific import.
 
 The complete PR CI matrix and native-only/mixed composition acceptance
 remain required before release.
+
+## Strict resource admission
+
+The asynchronous compiler uses the captured upstream chart synthesis
+implementation, preserving construct ownership, validation and dependency
+ordering. Generic ApiObject instances, unregistered resource subclasses,
+changed serializers, untyped JSON patches and mismatched or duplicate
+resource identities are rejected.
+
+Use `defineCustomResource(GeneratedResource, { apiVersion, kind, schema })`
+to bind a generated direct ApiObject subclass to a complete, closed
+`ValueSchema` describing its synthesized resource, including metadata.
+The returned factory preserves the generated constructor's input and
+output types. Admission is instance-specific. Schema validation runs
+after synthesis with the existing bounded worker; incomplete or unsupported
+schemas and invalid resource data fail closed.
+
+The pinned generated bindings contain some arbitrary-JSON fields.
+ControllerRevision, StorageVersion, CustomResourceDefinition, DeviceClass,
+ResourceClaim and ResourceClaimTemplate (including list variants) require
+an explicit schema-backed constructor instead of the implicit built-in
+admission. Untyped managed fields are rejected. T085 and T087 expand
+versioned built-in and structural CRD schema coverage. Generated classes
+and author-supplied schemas are trusted code/contracts, not a sandbox.
+This boundary does not certify all Kubernetes schemas, admission webhooks,
+controller behavior or CRD installation. The current supported custom
+resource profile uses complete Draft 7-compatible schemas; unsupported
+Kubernetes-specific schema extensions fail closed.

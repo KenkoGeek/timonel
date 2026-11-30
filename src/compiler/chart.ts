@@ -169,12 +169,22 @@ function sortMixed(files: ChartFile[]): readonly ChartFile[] {
 /** @internal Assemble native templates and verified original external archives. */
 export async function composeMixedChart(
   root: ChartDefinition,
-  emit: NativeTemplateEmitter,
+  emit: (
+    chart: ChartDefinition,
+  ) => readonly NativeChartFile[] | Promise<readonly NativeChartFile[]>,
   overlay?: ChartValues,
 ): Promise<readonly ChartFile[]> {
   if (typeof emit !== 'function') invalid();
   const values = overlayRoot(root, overlay);
   const imported = await importedDependencyFiles(root, values);
   const metadata = compileChartMetadata(root, values);
-  return sortMixed([...assembleTemplates(root, emit, metadata), ...imported]);
+  const definitions = new Set<ChartDefinition>();
+  visitNativeCharts(root, (chart) => definitions.add(chart));
+  const templates = new Map<ChartDefinition, readonly NativeChartFile[]>();
+  for (const chart of definitions)
+    templates.set(chart, snapshotTemplates(await emit(chart), chart));
+  return sortMixed([
+    ...assembleTemplates(root, (chart) => templates.get(chart) ?? invalid(), metadata),
+    ...imported,
+  ]);
 }

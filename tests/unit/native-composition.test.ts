@@ -151,13 +151,13 @@ test('synthesizes shared definitions once and vendors aliases once per parent', 
     dependencies: [{ chart: left }, { chart: right }],
   });
   let calls = 0;
-  class ObservedChart extends Chart {
-    override toJson(): unknown[] {
+  const resources = new Chart(new App(), 'leaf');
+  resources.node.addValidation({
+    validate: () => {
       calls++;
-      return super.toJson();
-    }
-  }
-  const resources = new ObservedChart(new App(), 'leaf');
+      return [];
+    },
+  });
   new KubeConfigMap(resources, 'config', { metadata: { name: 'shared-config' } });
   const files = await compileChartFiles(root, undefined, [
     new Component({ id: 'leaf', chart: leaf, resources }),
@@ -183,8 +183,10 @@ test('rig keeps standard acquisition offline during real chart synthesis', async
   await mkdir(join(project, 'artifacts'));
   await mkdir(join(project, 'cache'));
   const attempts: Promise<unknown>[] = [];
-  class ImportingChart extends Chart {
-    override toJson(): unknown[] {
+  const root = definition('root');
+  const resources = new Chart(new App(), 'root');
+  resources.node.addValidation({
+    validate: () => {
       attempts.push(
         importChart(
           { kind: 'local', path: 'blocked.tgz', digest: sha256('fixture') },
@@ -198,11 +200,9 @@ test('rig keeps standard acquisition offline during real chart synthesis', async
           (error: unknown) => error,
         ),
       );
-      return super.toJson();
-    }
-  }
-  const root = definition('root');
-  const resources = new ImportingChart(new App(), 'root');
+      return [];
+    },
+  });
   new KubeConfigMap(resources, 'config');
   const components = [new Component({ id: 'root', chart: root, resources })];
   await rigChart(root, { capabilities, components }, { project, directory: 'artifacts' });

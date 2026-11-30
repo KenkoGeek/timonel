@@ -18,7 +18,7 @@ createWorkloadService(chart, 'service', { selector, ports: [{ port: 80 }] });
 const config = new KubeConfigMap(chart, 'config', { data: { enabled: 'false' } });
 deployment.node.addDependency(config);
 new KubeServiceAccount(chart, 'account', { automountServiceAccountToken: false });
-const files: readonly NativeChartFile[] = compileCdk8sChart(chart);
+const files: Promise<readonly NativeChartFile[]> = compileCdk8sChart(chart);
 void files;
 
 // @ts-expect-error A construct group is not a cdk8s chart.
