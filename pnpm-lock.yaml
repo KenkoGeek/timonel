@@ -11,6 +11,9 @@ importers:
       cdk8s:
         specifier: 2.70.129
         version: 2.70.129(constructs@10.8.1)
+      cdk8s-plus-34:
+        specifier: 2.0.66
+        version: 2.0.66(cdk8s@2.70.129(constructs@10.8.1))(constructs@10.8.1)
       constructs:
         specifier: 10.8.1
         version: 10.8.1
@@ -499,6 +502,15 @@ packages:
   callsites@3.1.0:
     resolution: {integrity: sha512-P8BjAsXvZS+VIDUI11hHCQEv74YT67YUi5JJFNWIqL235sBmjX4+qx9Muvls5ivyNENctx46xQLQ3aTuE7ssaQ==}
     engines: {node: '>=6'}
+
+  cdk8s-plus-34@2.0.66:
+    resolution: {integrity: sha512-TbwnCxIYzAnuHzP3wuRvqYUHWoa6uo7l8rc0+DhJ+OwtrLVLZXOS50Uw5E6Aj0dnLAGS7wzTBUyLLsfjUphHDg==}
+    engines: {node: '>= 16.20.0'}
+    peerDependencies:
+      cdk8s: ^2.68.11
+      constructs: ^10.8.1
+    bundledDependencies:
+      - minimatch
 
   cdk8s@2.70.129:
     resolution: {integrity: sha512-VuXNP+k1Z+exV06hZjPz85roAUi2gqexkIpcvjcB9GWWQHCI+VlEDpPHVyRnCoQmAqsP6XHUPyFaJNw1stXbWA==}
@@ -1297,6 +1309,11 @@ snapshots:
       balanced-match: 4.0.4
 
   callsites@3.1.0: {}
+
+  cdk8s-plus-34@2.0.66(cdk8s@2.70.129(constructs@10.8.1))(constructs@10.8.1):
+    dependencies:
+      cdk8s: 2.70.129(constructs@10.8.1)
+      constructs: 10.8.1
 
   cdk8s@2.70.129(constructs@10.8.1):
     dependencies:

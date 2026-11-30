@@ -14,7 +14,11 @@ function invalid(): never {
 }
 
 function snapshot(value: unknown, ancestors: Set<object>, depth: number): ChartValue {
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
+  if (value === null || typeof value === 'boolean') return value;
+  if (typeof value === 'string') {
+    if (Buffer.from(value, 'utf8').toString('utf8') !== value) return invalid();
+    return value;
+  }
   if (typeof value === 'number' && Number.isFinite(value)) {
     if (Number.isInteger(value) && !Number.isSafeInteger(value)) return invalid();
     return value;
@@ -47,7 +51,12 @@ function snapshot(value: unknown, ancestors: Set<object>, depth: number): ChartV
     if (prototype !== Object.prototype && prototype !== null) return invalid();
     const entries: [string, ChartValue][] = [];
     for (const key of Reflect.ownKeys(value)) {
-      if (typeof key !== 'string' || key.includes('\0')) return invalid();
+      if (
+        typeof key !== 'string' ||
+        key.includes('\0') ||
+        Buffer.from(key, 'utf8').toString('utf8') !== key
+      )
+        return invalid();
       const descriptor = Object.getOwnPropertyDescriptor(value, key);
       if (!descriptor || !descriptor.enumerable || !Object.hasOwn(descriptor, 'value')) {
         return invalid();
@@ -64,6 +73,13 @@ function isMapping(value: ChartValue): value is ChartValues {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+/** @internal Validate a general JSON-compatible mapping at a data boundary. */
+export function snapshotMapping(value: unknown): ChartValues {
+  const result = snapshot(value, new Set(), 0);
+  if (!isMapping(result)) return invalid();
+  return result;
+}
+
 /**
  * Validate and snapshot a values mapping without invoking getters or serializers.
  *
@@ -72,8 +88,7 @@ function isMapping(value: ChartValue): value is ChartValues {
  * @throws TimonelError for unsupported values, accessors or cycles.
  */
 export function snapshotValues(values: unknown): ChartValues {
-  const result = snapshot(values, new Set(), 0);
-  if (!isMapping(result)) return invalid();
+  const result = snapshotMapping(values);
   if (Object.hasOwn(result, 'global')) {
     const global = result.global;
     if (global === undefined || !isMapping(global)) return invalid();

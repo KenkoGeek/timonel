@@ -148,3 +148,11 @@ test('deterministic output is independent of mapping insertion order', () => {
   const second = chart({ a: [1, 2], b: { x: 2, y: 1 } });
   assert.deepEqual(compileChartDefinitions(first), compileChartDefinitions(second));
 });
+
+test('rejects ill-formed UTF-16 strings and keys before UTF-8 serialization', () => {
+  for (const surrogate of [String.fromCharCode(0xd800), String.fromCharCode(0xdc00)]) {
+    invalidValues({ value: surrogate });
+    invalidValues({ [surrogate]: 'value' });
+  }
+  assert.equal(chart({ value: '😀' }).values.value, '😀');
+});
