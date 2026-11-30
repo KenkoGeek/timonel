@@ -147,3 +147,27 @@ remain separate T096-T098/T089 parity work.
 - [Go 1.26 template semantics](https://github.com/golang/go/blob/go1.26.0/src/text/template/doc.go)
 - [Helm 4.3.2 engine](https://github.com/helm/helm/blob/v4.3.2/pkg/engine/engine.go)
 - [Helm named templates](https://helm.sh/docs/chart_template_guide/named_templates/)
+
+## Typed Helm function profiles and context
+
+Use helmFunction with a registered signature and Expression.pipe for
+a Go pipeline (the preceding value becomes the last argument).
+HelmMaps provides structured dictionary creation, copy-on-mutation
+merge/set/unset, and sorted unique keys. helmList constructs deferred
+lists. Unknown results remain unknown; authoring types do not validate
+every external values override.
+
+HelmContext exposes release, chart, capabilities, template, subchart
+and file references. File access is restricted to assets/ with a
+closed glob grammar. Helpers cannot implicitly capture root context.
+Date operations are contextual and reject unsupported epoch kinds;
+convert numeric values explicitly with int64 where necessary.
+Formatting and host-dependent operations are not universally
+deterministic. Arbitrary tpl, direct mutation, network and clock
+functions are not exposed through helmFunction.
+
+Sequence expansion is bounded and requires literal counts. Expression
+lowering limits depth to 128, visited nodes to 10,000 and generated
+source to 1 MiB per expression. The differential fixtures certify
+specific signatures, not every upstream overload or runtime refinement.
+Full atomic parity remains a release gate under T095, T098 and T099.

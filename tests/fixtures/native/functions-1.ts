@@ -1,0 +1,196 @@
+import { helmFunction as f, helmList, literal as l } from 'timonel';
+import type { FunctionCase } from './function-case.ts';
+export function functionCases1(): readonly FunctionCase[] {
+  const a = helmList(l('b'), l('a'), l('b'), l(''));
+  return [
+    { name: 'not', expression: f('not', l(false)), reference: 'not false' },
+    {
+      name: 'and',
+      expression: f('and', l(true), l(false), l(true)),
+      reference: 'and true false true',
+    },
+    {
+      name: 'or',
+      expression: f('or', l(true), l(false), l(true)),
+      reference: 'or true false true',
+    },
+    {
+      name: 'all',
+      expression: f('all', l(true), l(false), l(true)),
+      reference: 'all true false true',
+    },
+    {
+      name: 'any',
+      expression: f('any', l(true), l(false), l(true)),
+      reference: 'any true false true',
+    },
+    { name: 'empty', expression: f('empty', l('')), reference: 'empty ""' },
+    { name: 'upper', expression: f('upper', l(' Foo Bar ')), reference: 'upper " Foo Bar "' },
+    { name: 'lower', expression: f('lower', l(' Foo Bar ')), reference: 'lower " Foo Bar "' },
+    { name: 'trim', expression: f('trim', l(' Foo Bar ')), reference: 'trim " Foo Bar "' },
+    { name: 'nospace', expression: f('nospace', l(' Foo Bar ')), reference: 'nospace " Foo Bar "' },
+    {
+      name: 'snakecase',
+      expression: f('snakecase', l(' Foo Bar ')),
+      reference: 'snakecase " Foo Bar "',
+    },
+    {
+      name: 'camelcase',
+      expression: f('camelcase', l(' Foo Bar ')),
+      reference: 'camelcase " Foo Bar "',
+    },
+    {
+      name: 'kebabcase',
+      expression: f('kebabcase', l(' Foo Bar ')),
+      reference: 'kebabcase " Foo Bar "',
+    },
+    { name: 'title', expression: f('title', l(' Foo Bar ')), reference: 'title " Foo Bar "' },
+    { name: 'untitle', expression: f('untitle', l(' Foo Bar ')), reference: 'untitle " Foo Bar "' },
+    {
+      name: 'swapcase',
+      expression: f('swapcase', l(' Foo Bar ')),
+      reference: 'swapcase " Foo Bar "',
+    },
+    {
+      name: 'initials',
+      expression: f('initials', l(' Foo Bar ')),
+      reference: 'initials " Foo Bar "',
+    },
+    {
+      name: 'trimAll',
+      expression: f('trimAll', l('x'), l('xxabcxx')),
+      reference: 'trimAll "x" "xxabcxx"',
+    },
+    {
+      name: 'trimall',
+      expression: f('trimall', l('x'), l('xxabcxx')),
+      reference: 'trimall "x" "xxabcxx"',
+    },
+    {
+      name: 'trimPrefix',
+      expression: f('trimPrefix', l('pre'), l('prefix')),
+      reference: 'trimPrefix "pre" "prefix"',
+    },
+    {
+      name: 'hasPrefix',
+      expression: f('hasPrefix', l('pre'), l('prefix')),
+      reference: 'hasPrefix "pre" "prefix"',
+    },
+    {
+      name: 'trimSuffix',
+      expression: f('trimSuffix', l('fix'), l('prefix')),
+      reference: 'trimSuffix "fix" "prefix"',
+    },
+    {
+      name: 'hasSuffix',
+      expression: f('hasSuffix', l('fix'), l('prefix')),
+      reference: 'hasSuffix "fix" "prefix"',
+    },
+    {
+      name: 'contains',
+      expression: f('contains', l('oo'), l('foo')),
+      reference: 'contains "oo" "foo"',
+    },
+    {
+      name: 'replace',
+      expression: f('replace', l('a'), l('b'), l('banana')),
+      reference: 'replace "a" "b" "banana"',
+    },
+    {
+      name: 'quote',
+      expression: f('quote', l('alpha'), l('beta')),
+      reference: 'quote "alpha" "beta"',
+    },
+    {
+      name: 'squote',
+      expression: f('squote', l('alpha'), l('beta')),
+      reference: 'squote "alpha" "beta"',
+    },
+    { name: 'cat', expression: f('cat', l('alpha'), l('beta')), reference: 'cat "alpha" "beta"' },
+    {
+      name: 'splitList',
+      expression: f('splitList', l(','), l('a,b,c')),
+      reference: 'splitList "," "a,b,c"',
+    },
+    { name: 'split', expression: f('split', l(','), l('a,b,c')), reference: 'split "," "a,b,c"' },
+    {
+      name: 'splitn',
+      expression: f('splitn', l(','), l(2), l('a,b,c')),
+      reference: 'splitn "," 2 "a,b,c"',
+    },
+    { name: 'join', expression: f('join', l(','), a), reference: 'join "," (list "b" "a" "b" "")' },
+    {
+      name: 'sortAlpha',
+      expression: f('sortAlpha', a),
+      reference: 'sortAlpha (list "b" "a" "b" "")',
+    },
+    {
+      name: 'toStrings',
+      expression: f('toStrings', a),
+      reference: 'toStrings (list "b" "a" "b" "")',
+    },
+    { name: 'add', expression: f('add', l(12), l(3), l(2)), reference: 'add 12 3 2' },
+    { name: 'mul', expression: f('mul', l(12), l(3), l(2)), reference: 'mul 12 3 2' },
+    { name: 'addf', expression: f('addf', l(12), l(3), l(2)), reference: 'addf 12 3 2' },
+    { name: 'subf', expression: f('subf', l(12), l(3), l(2)), reference: 'subf 12 3 2' },
+    { name: 'mulf', expression: f('mulf', l(12), l(3), l(2)), reference: 'mulf 12 3 2' },
+    { name: 'divf', expression: f('divf', l(12), l(3), l(2)), reference: 'divf 12 3 2' },
+    { name: 'biggest', expression: f('biggest', l(12), l(3), l(2)), reference: 'biggest 12 3 2' },
+    { name: 'max', expression: f('max', l(12), l(3), l(2)), reference: 'max 12 3 2' },
+    { name: 'min', expression: f('min', l(12), l(3), l(2)), reference: 'min 12 3 2' },
+    { name: 'maxf', expression: f('maxf', l(12), l(3), l(2)), reference: 'maxf 12 3 2' },
+    { name: 'minf', expression: f('minf', l(12), l(3), l(2)), reference: 'minf 12 3 2' },
+    { name: 'sub', expression: f('sub', l(12), l(5)), reference: 'sub 12 5' },
+    { name: 'div', expression: f('div', l(12), l(5)), reference: 'div 12 5' },
+    { name: 'mod', expression: f('mod', l(12), l(5)), reference: 'mod 12 5' },
+    { name: 'add1', expression: f('add1', l(2.5)), reference: 'add1 2.5' },
+    { name: 'add1f', expression: f('add1f', l(2.5)), reference: 'add1f 2.5' },
+    { name: 'ceil', expression: f('ceil', l(2.5)), reference: 'ceil 2.5' },
+    { name: 'floor', expression: f('floor', l(2.5)), reference: 'floor 2.5' },
+    {
+      name: 'round',
+      expression: f('round', l(2.345), l(2), l(0.5)),
+      reference: 'round 2.345 2 0.5',
+    },
+    { name: 'lt', expression: f('lt', l(3), l(4)), reference: 'lt 3 4' },
+    { name: 'le', expression: f('le', l(3), l(4)), reference: 'le 3 4' },
+    { name: 'gt', expression: f('gt', l(3), l(4)), reference: 'gt 3 4' },
+    { name: 'ge', expression: f('ge', l(3), l(4)), reference: 'ge 3 4' },
+    { name: 'ne', expression: f('ne', l(3), l(4)), reference: 'ne 3 4' },
+    {
+      name: 'semverCompare',
+      expression: f('semverCompare', l('>=1.2.0'), l('1.2.3')),
+      reference: 'semverCompare ">=1.2.0" "1.2.3"',
+    },
+    {
+      name: 'semver',
+      expression: f('semver', l('v1.2.3-alpha.1+build')),
+      reference: 'semver "v1.2.3-alpha.1+build"',
+    },
+    {
+      name: 'mustRegexMatch',
+      expression: f('mustRegexMatch', l('[a-z]+'), l('123abc45')),
+      reference: 'mustRegexMatch "[a-z]+" "123abc45"',
+    },
+    {
+      name: 'regexMatch',
+      expression: f('regexMatch', l('[a-z]+'), l('123abc45')),
+      reference: 'regexMatch "[a-z]+" "123abc45"',
+    },
+    {
+      name: 'mustRegexFind',
+      expression: f('mustRegexFind', l('[a-z]+'), l('123abc45')),
+      reference: 'mustRegexFind "[a-z]+" "123abc45"',
+    },
+    {
+      name: 'regexFind',
+      expression: f('regexFind', l('[a-z]+'), l('123abc45')),
+      reference: 'regexFind "[a-z]+" "123abc45"',
+    },
+    {
+      name: 'mustRegexFindAll',
+      expression: f('mustRegexFindAll', l('[0-9]+'), l('a1b22c'), l(-1)),
+      reference: 'mustRegexFindAll "[0-9]+" "a1b22c" -1',
+    },
+  ];
+}

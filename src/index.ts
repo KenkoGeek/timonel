@@ -24,7 +24,28 @@ export type { ChartAsset, ChartPackagingOptions, ChartPackaging } from './contra
 export type { ChartValue, ChartValues } from './contracts/chart-values.js';
 export { compileChartDefinitions, type NativeChartFile } from './compiler/dependencies.js';
 
-export { Expression, literal, valuesRef, type ExpressionScalar } from './contracts/expressions.js';
+export { HelmMaps, helmList, type HelmMap } from './contracts/helm-collections.js';
+export {
+  HelmContext,
+  type HelmBytes,
+  type HelmChartMaintainer,
+  type HelmChartDependency,
+} from './contracts/helm-context.js';
+export {
+  classifyHelmFunction,
+  type FunctionClass,
+  type HelmTime,
+  type HelmDuration,
+  type HelmSemver,
+} from './compiler/templates/functions.js';
+export {
+  Expression,
+  literal,
+  valuesRef,
+  helmFunction,
+  helmRequired,
+  type ExpressionScalar,
+} from './contracts/expressions.js';
 export { Template, TemplateHelper, type HelperDefinition } from './contracts/template.js';
 export {
   compileTemplateProgram,

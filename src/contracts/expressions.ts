@@ -1,4 +1,19 @@
 import { TimonelError } from './diagnostics.js';
+import {
+  assertFunction,
+  assertExpansion,
+  assertPipeline,
+  type FunctionName,
+  type FunctionInvocation,
+  type FunctionResult,
+  type PipelineInvocation,
+} from '../compiler/templates/functions.js';
+import type { ContextReference } from '../compiler/templates/context.js';
+import {
+  assertCollectionShape,
+  type CollectionNode,
+  type CollectionOperation,
+} from '../compiler/templates/collections.js';
 
 /** Scalar data representable as a Go template literal. */
 export type ExpressionScalar = string | number | boolean | null;
@@ -10,13 +25,26 @@ export type ExpressionNode =
   | Readonly<{ kind: 'binding'; id: symbol }>
   | Readonly<{ kind: 'field'; object: ExpressionNode; key: string }>
   | Readonly<{ kind: 'index'; collection: ExpressionNode; index: ExpressionNode }>
-  | Readonly<{ kind: 'call'; name: FunctionName; args: readonly ExpressionNode[] }>;
-
-type FunctionName = 'eq' | 'not' | 'and' | 'or' | 'upper' | 'lower' | 'empty';
+  | Readonly<{ kind: 'call'; name: FunctionName; args: readonly ExpressionNode[] }>
+  | Readonly<{
+      kind: 'pipeline';
+      name: FunctionName;
+      args: readonly ExpressionNode[];
+      input: ExpressionNode;
+    }>
+  | Readonly<{ kind: 'context'; reference: ContextReference }>
+  | Readonly<CollectionNode>;
 
 const CONSTRUCT = Symbol('expression-construction');
 let readOwnedExpression: (value: Expression<unknown>) => ExpressionNode;
 let createBinding: <V>(id: symbol) => Expression<V>;
+let createContext: <V>(reference: ContextReference) => Expression<V>;
+let createCollection: <V>(
+  operation: CollectionOperation,
+  args: readonly Expression<unknown>[],
+  keys: readonly string[],
+) => Expression<V>;
+let createCall: <V>(name: FunctionName, args: readonly Expression<unknown>[]) => Expression<V>;
 type FieldKey<T> = T extends readonly unknown[]
   ? never
   : T extends object
@@ -88,6 +116,23 @@ export class Expression<T> {
       if (typeof value !== 'object' || value === null || !(#node in value)) return invalid();
       return value.#node;
     };
+    createContext = <V>(reference: ContextReference) =>
+      new Expression<V>(CONSTRUCT, { kind: 'context', reference: Object.freeze(reference) });
+    createCollection = <V>(
+      operation: CollectionOperation,
+      args: readonly Expression<unknown>[],
+      keys: readonly string[],
+    ) => {
+      assertCollectionShape(operation, args.length, keys);
+      return new Expression<V>(CONSTRUCT, {
+        kind: 'collection',
+        operation,
+        args: Object.freeze(args.map(readExpression)),
+        keys: Object.freeze([...keys]),
+      });
+    };
+    createCall = <V>(name: FunctionName, args: readonly Expression<unknown>[]) =>
+      Expression.#call<V>(name, args);
     createBinding = <V>(id: symbol): Expression<V> => {
       if (typeof id !== 'symbol') invalid();
       return new Expression<V>(CONSTRUCT, { kind: 'binding', id });
@@ -127,7 +172,22 @@ export class Expression<T> {
     });
   }
 
+  /** Apply a typed Go pipeline stage; the preceding value is its last argument. */
+  pipe<C extends PipelineInvocation<T>>(...call: C): Expression<FunctionResult<C[0]>> {
+    const [name, ...args] = call;
+    assertPipeline(name, args.length + 1);
+    assertExpansion(name, [...args.map(readExpression), this.#node]);
+    return new Expression<FunctionResult<C[0]>>(CONSTRUCT, {
+      kind: 'pipeline',
+      name,
+      args: Object.freeze(args.map(readExpression)),
+      input: this.#node,
+    });
+  }
+
   static #call<V>(name: FunctionName, args: readonly Expression<unknown>[]): Expression<V> {
+    assertFunction(name, args.length);
+    assertExpansion(name, args.map(readExpression));
     return new Expression<V>(CONSTRUCT, {
       kind: 'call',
       name,
@@ -198,4 +258,35 @@ export function valuesRef<T extends object>(): Expression<T> {
  */
 export function literal<T extends ExpressionScalar>(value: T): Expression<T> {
   return Expression.literal(value);
+}
+
+/** Construct a fixed-signature deferred Helm function invocation. */
+export function helmFunction<C extends FunctionInvocation>(
+  ...call: C
+): Expression<FunctionResult<C[0]>> {
+  const [name, ...args] = call;
+  if ((name as FunctionName) === 'eq') invalid();
+  return createCall<FunctionResult<C[0]>>(name, args);
+}
+
+/** Require a value using Helm's nil/empty-string semantics, not general truthiness. */
+export function helmRequired<T>(
+  message: Expression<string>,
+  value: Expression<T>,
+): Expression<NonNullable<T>> {
+  return createCall<NonNullable<T>>('required', [message, value]);
+}
+
+/** @internal Compiler-owned context nodes only, never an arbitrary source string. */
+export function contextExpression<T>(reference: ContextReference): Expression<T> {
+  return createContext<T>(reference);
+}
+
+/** @internal Construct a closed collection operation; never export this factory at the package root. */
+export function collectionExpression<T>(
+  operation: CollectionOperation,
+  args: readonly Expression<unknown>[],
+  keys: readonly string[] = [],
+): Expression<T> {
+  return createCollection<T>(operation, args, keys);
 }

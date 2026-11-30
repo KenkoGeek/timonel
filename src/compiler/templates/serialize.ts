@@ -1,4 +1,7 @@
 import { sha256 } from '../digest.js';
+import { assertFunction, assertPipeline, assertExpansion } from './functions.js';
+import { serializeCollection } from './collections.js';
+import { serializeContext } from './context.js';
 import { type ExpressionNode } from '../../contracts/expressions.js';
 import {
   readTemplates,
@@ -17,7 +20,44 @@ function invalid(): never {
   throw new TimonelError('INVALID_INPUT');
 }
 
+// Sprig date formatting silently uses time.Now for unsupported argument kinds.
+function guardedFunctionArgument(name: string, index: number, value: string): string {
+  // Sprig sortAlpha sorts []string in place. Never mutate a lexical binding
+  // or the current chart's API version set through a read-only expression.
+  if (name === 'sortAlpha' && index === 0) return '(mustDeepCopy ' + value + ')';
+  const dateIndex =
+    name === 'date' || name === 'dateInZone' || name === 'date_in_zone'
+      ? 1
+      : name === 'htmlDate' || name === 'htmlDateInZone'
+        ? 0
+        : -1;
+  if (index !== dateIndex) return value;
+  return (
+    '(and (or (has (typeOf ' +
+    value +
+    ') (list "time.Time" "*time.Time" "int" "int32" "int64"))' +
+    ' (fail "Timonel: expected Helm time or integer epoch")) ' +
+    value +
+    ')'
+  );
+}
+
 function expression(node: ExpressionNode, scope: Scope): string {
+  let remaining = 10000;
+  function lower(value: ExpressionNode, depth: number): string {
+    if (--remaining < 0 || depth > 128) invalid();
+    const output = renderExpression(value, scope, (child) => lower(child, depth + 1));
+    if (Buffer.byteLength(output, 'utf8') > 1024 * 1024) invalid();
+    return output;
+  }
+  return lower(node, 0);
+}
+
+function renderExpression(
+  node: ExpressionNode,
+  scope: Scope,
+  lower: (value: ExpressionNode) => string,
+): string {
   switch (node.kind) {
     case 'literal':
       return node.value === null ? '(index (dict) "nil")' : JSON.stringify(node.value);
@@ -26,13 +66,38 @@ function expression(node: ExpressionNode, scope: Scope): string {
     case 'binding':
       return scope.bindings.get(node.id) ?? invalid();
     case 'field':
-      return '(index ' + expression(node.object, scope) + ' ' + JSON.stringify(node.key) + ')';
+      return '(index ' + lower(node.object) + ' ' + JSON.stringify(node.key) + ')';
     case 'index':
-      return (
-        '(index ' + expression(node.collection, scope) + ' ' + expression(node.index, scope) + ')'
-      );
+      return '(index ' + lower(node.collection) + ' ' + lower(node.index) + ')';
     case 'call':
-      return '(' + node.name + ' ' + node.args.map((arg) => expression(arg, scope)).join(' ') + ')';
+      assertFunction(node.name, node.args.length);
+      assertExpansion(node.name, node.args);
+      return (
+        '(' +
+        node.name +
+        ' ' +
+        node.args
+          .map((arg, index) => guardedFunctionArgument(node.name, index, lower(arg)))
+          .join(' ') +
+        ')'
+      );
+    case 'pipeline':
+      assertPipeline(node.name, node.args.length + 1);
+      assertExpansion(node.name, [...node.args, node.input]);
+      return (
+        '(' +
+        guardedFunctionArgument(node.name, node.args.length, lower(node.input)) +
+        ' | ' +
+        [
+          node.name,
+          ...node.args.map((arg, index) => guardedFunctionArgument(node.name, index, lower(arg))),
+        ].join(' ') +
+        ')'
+      );
+    case 'context':
+      return scope.rootValues ? serializeContext(node.reference) : invalid();
+    case 'collection':
+      return serializeCollection(node, lower);
   }
 }
 
