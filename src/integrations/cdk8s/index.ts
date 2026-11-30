@@ -4,6 +4,7 @@ import { assertTypedBuiltinManifest } from './compat/untyped-regions.js';
 import { types } from 'node:util';
 import { Construct } from 'constructs';
 import { stringify } from 'yaml';
+import { renderBoundConfigMap } from './config-map.js';
 import { customResourceAdmission } from './custom-resource.js';
 import type { ValueSchema } from '../../type-system/schema.js';
 import { validateValues } from '../../type-system/validate.js';
@@ -45,8 +46,8 @@ function identity(apiVersion: unknown, kind: unknown, name: unknown, namespace: 
  * resources, nor mutate the cluster or write files. Nested/sibling charts are
  * synthesized separately. Static values remain data even if they contain
  * Go-template delimiters. Registered custom resources are checked using the
- * bounded schema validator before output is returned. Deferred resource fields
- * are a separate IR stage.
+ * bounded schema validator before output is returned. Explicit ConfigMap
+ * data bindings preserve deferred Helm string expressions.
  */
 export async function compileCdk8sChart(chart: Chart): Promise<readonly NativeChartFile[]> {
   if (
@@ -115,6 +116,11 @@ export async function compileCdk8sChart(chart: Chart): Promise<readonly NativeCh
     const admission = customResourceAdmission(source);
     if (admission !== undefined) validations.push({ schema: admission.schema, resource });
     else assertTypedBuiltinManifest(resource);
+    const bound = renderBoundConfigMap(source, resource);
+    if (bound !== undefined) {
+      documents.push(bound);
+      continue;
+    }
     const yaml = stringify(resource, {
       aliasDuplicateObjects: false,
       lineWidth: 0,

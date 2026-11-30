@@ -17,9 +17,10 @@ const files = await compileCdk8sChart(chart);
 
 Static strings are rendered as data, not executed as Helm actions.
 Malformed or unsupported synthesized data is rejected. This adapter is
-the static resource stage. The [composition compiler](chart-composition.md)
-uses it for explicit native components alongside pinned external archives.
-Deferred resource fields and native schema packaging remain separate stages.
+the native resource stage. The [composition compiler](chart-composition.md)
+uses it for explicit native components, independently of imported archives.
+ConfigMap string fields support explicit deferred bindings. General deferred
+resource fields and native runtime schema packaging remain separate stages.
 
 ## Temporary exception
 
@@ -85,3 +86,41 @@ This boundary does not certify all Kubernetes schemas, admission webhooks,
 controller behavior or CRD installation. The current supported custom
 resource profile uses complete Draft 7-compatible schemas; unsupported
 Kubernetes-specific schema extensions fail closed.
+
+## Native-only deferred ConfigMap fields
+
+Use the existing generated ConfigMap in a caller-owned chart, then register
+a typed expression for a declared string data key:
+
+```ts
+import { App, Chart } from 'cdk8s';
+import { KubeConfigMap } from 'cdk8s-plus-34/lib/imports/k8s.js';
+import { bindConfigMapData, compileCdk8sChart, Expression, valuesRef } from 'timonel';
+
+const app = new App();
+const chart = new Chart(app, 'worker');
+const config = new KubeConfigMap(chart, 'configuration', {
+  data: { profile: 'placeholder' },
+});
+const values = valuesRef<{ profile: string }>();
+bindConfigMapData(config, 'profile', Expression.upper(values.field('profile')));
+const files = await compileCdk8sChart(chart);
+```
+
+Associate that chart with a native ChartDefinition through Component, including
+default values and an optional ValueSchema. Bindings do not change the
+construct's original data or create extra resources. The compiled template
+checks the expression result at Helm render time and serializes strings as
+JSON-compatible YAML data, including empty strings, embedded newlines and
+literal template delimiters. Missing keys, duplicate bindings, unsupported
+resources, unowned expressions and escaped lexical bindings fail closed.
+A child chart's expressions use its own Helm values context.
+
+The native-only integration fixture compiles a root and a native child without
+an imported chart, verifies deterministic file and artifact evidence, exercises
+the child condition and multiple value contexts, and performs real Helm
+lint/template/package. A schema-backed Widget custom resource is rendered
+alongside native Kubernetes resources. This is client-side render evidence,
+not installation or lifecycle evidence for the CRD definition. It does not
+certify general resource field expressions, all structural Kubernetes schemas
+or full Helm runtime values schema enforcement; those have separate gates.

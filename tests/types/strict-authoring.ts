@@ -1,6 +1,8 @@
 import { ApiObject, App, Chart } from 'cdk8s';
+import { KubeConfigMap } from 'cdk8s-plus-34/lib/imports/k8s.js';
 import { Widget, widgetOptions } from '../fixtures/native/custom-widget.ts';
 import {
+  bindConfigMapData,
   defineCustomResource,
   ChartDefinition,
   Component,
@@ -48,3 +50,10 @@ createWidget(native, 'invalid', { replicas: '1', message: 'data' });
 createWidget(native, 'extra', { replicas: 1, message: 'data', extra: true });
 // @ts-expect-error The generic ApiObject constructor accepts untyped properties.
 defineCustomResource(ApiObject, widgetOptions);
+
+const configMap = new KubeConfigMap(native, 'config', { data: { message: 'default' } });
+bindConfigMapData(configMap, 'message', literal('value'));
+// @ts-expect-error Numeric expressions cannot bind string data.
+bindConfigMapData(configMap, 'message', literal(42));
+// @ts-expect-error Raw Go-template strings are not deferred expressions.
+bindConfigMapData(configMap, 'message', '{{ .Values.message }}');

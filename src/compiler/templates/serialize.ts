@@ -163,3 +163,15 @@ export function serializeTemplates(templates: readonly Template[]): string {
   const program = compileTemplateProgram(templates);
   return program.definitions + program.body;
 }
+
+/** @internal Lower a validated scalar field with a Helm-time string check. */
+export function serializeStringExpression(node: ExpressionNode): string {
+  const value = expression(node, { bindings: new Map(), rootValues: true });
+  return (
+    '{{ $tlValue := ' +
+    value +
+    ' }}' +
+    '{{ if not (kindIs "string" $tlValue) }}{{ fail "Timonel: expected string field" }}{{ end }}' +
+    '{{ mustToJson $tlValue }}'
+  );
+}

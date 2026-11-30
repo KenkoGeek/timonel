@@ -32,6 +32,7 @@ export {
 } from './compiler/templates/serialize.js';
 
 export { compileCdk8sChart } from './integrations/cdk8s/index.js';
+export { bindConfigMapData } from './integrations/cdk8s/config-map.js';
 export {
   defineCustomResource,
   type CustomResourceOptions,

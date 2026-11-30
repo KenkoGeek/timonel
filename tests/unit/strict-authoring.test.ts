@@ -12,6 +12,7 @@ import {
   KubeCustomResourceDefinition,
 } from 'cdk8s-plus-34/lib/imports/k8s.js';
 import {
+  bindConfigMapData,
   defineCustomResource,
   ValueSchema,
   Expression,
@@ -253,4 +254,30 @@ test('rejects pinned generated resources with transitive untyped regions', async
     data: { managedFields: 'literal data', fieldsV1: 'literal data' },
   });
   assert.equal((await compileCdk8sChart(ordinary)).length, 1);
+});
+
+test('ConfigMap field bindings reject raw source, duplicates and absent defaults', async () => {
+  const chart = new Chart(new App(), 'bound');
+  const config = new KubeConfigMap(chart, 'config', { data: { message: 'default' } });
+  assert.throws(
+    () => Reflect.apply(bindConfigMapData, undefined, [config, 'message', '{{ fail "raw" }}']),
+    TimonelError,
+  );
+  assert.throws(
+    () =>
+      Reflect.apply(bindConfigMapData, undefined, [
+        Object.create(KubeConfigMap.prototype),
+        'message',
+        literal('valid'),
+      ]),
+    TimonelError,
+  );
+  bindConfigMapData(config, 'message', literal('valid'));
+  assert.throws(() => bindConfigMapData(config, 'message', literal('duplicate')), TimonelError);
+  const files = await compileCdk8sChart(chart);
+  assert.equal(files.length, 1);
+  assert.match(files[0]?.content ?? '', /mustToJson/);
+  assert.equal(chart.node.children.length, 1);
+  bindConfigMapData(config, 'absent', literal('value'));
+  await assert.rejects(compileCdk8sChart(chart), TimonelError);
 });
