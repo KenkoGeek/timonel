@@ -50,10 +50,13 @@ test('emits three nested dependency levels and vendors repeated aliases only onc
     [
       'Chart.yaml',
       'values.yaml',
+      'Chart.lock',
       'charts/platform/Chart.yaml',
       'charts/platform/values.yaml',
+      'charts/platform/Chart.lock',
       'charts/platform/charts/worker/Chart.yaml',
       'charts/platform/charts/worker/values.yaml',
+      'charts/platform/charts/worker/Chart.lock',
       'charts/platform/charts/worker/charts/helpers/Chart.yaml',
       'charts/platform/charts/worker/charts/helpers/values.yaml',
     ],

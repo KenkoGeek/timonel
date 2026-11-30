@@ -7,6 +7,7 @@ import { ValueSchema } from '../type-system/schema.js';
 import { validateValues } from '../type-system/validate.js';
 import type { ValuesValidationReport } from '../type-system/validation-model.js';
 import { readHelperDefinition, type HelperDefinition } from './template.js';
+import { snapshotPackaging, type ChartPackaging, type ChartPackagingOptions } from './packaging.js';
 
 /** Authoring role; Helm represents umbrella charts as applications. */
 export type ChartKind = 'application' | 'library' | 'umbrella';
@@ -94,13 +95,14 @@ export interface ChartOptions {
   readonly metadata: ChartMetadata;
   /** Default values, including optional global and tags mappings. */
   readonly values?: ChartValues;
-  /** Optional admitted schema for compile-time validation of authored values.
-   * Helm runtime schema file packaging is a separate compiler stage. */
+  /** Optional complete admitted schema, validated and packaged for Helm runtime enforcement. */
   readonly valuesSchema?: ValueSchema;
   /** Native and verified external dependencies in Helm evaluation order. */
   readonly dependencies?: readonly ChartDependency[];
   /** Explicit named helper definitions owned by this chart. */
   readonly helpers?: readonly HelperDefinition[];
+  /** Explicit native chart packaging configuration. */
+  readonly packaging?: ChartPackagingOptions;
 }
 
 function invalid(): never {
@@ -167,11 +169,26 @@ function hasControlCharacters(value: string): boolean {
 }
 
 function checkText(value: unknown): void {
-  if (typeof value !== 'string' || hasControlCharacters(value)) invalid();
+  if (
+    typeof value !== 'string' ||
+    hasControlCharacters(value) ||
+    Buffer.from(value, 'utf8').toString('utf8') !== value
+  )
+    invalid();
+}
+
+// Helm's Dependency.Validate maps Unicode whitespace to ASCII space and
+// drops non-printing runes. Reject such changes rather than hash a
+// different dependency declaration from the one Helm will consume.
+function checkDependencyText(value: string): void {
+  checkText(value);
+  if ([...value].some((char) => char !== ' ' && !/^[\p{L}\p{M}\p{N}\p{P}\p{S}]$/u.test(char)))
+    invalid();
 }
 
 function checkPath(path: unknown, root = false): void {
   if (typeof path !== 'string' || path.length === 0 || path.length > 1024) invalid();
+  checkDependencyText(path);
   if (root && path === '.') return;
   if (
     path.split('.').some((part) => !part.length || /[\s,]/.test(part) || hasControlCharacters(part))
@@ -272,8 +289,8 @@ function dependencySnapshot(input: ChartDependency): ChartDependency {
   if (input.alias !== undefined) checkName(input.alias);
   const conditions = copyStrings(input.conditions, (path) => checkPath(path));
   const tags = copyStrings(input.tags, (tag) => {
-    checkText(tag);
-    if (!tag.length) invalid();
+    checkDependencyText(tag);
+    if (!tag.length || tag.length > 1024) invalid();
   });
   const importValues = copyArray(input.importValues, (entry) => {
     if (typeof entry === 'string') {
@@ -318,6 +335,8 @@ export class ChartDefinition {
   readonly dependencies: readonly ChartDependency[];
   /** Immutable helper declarations owned by this chart. */
   readonly helpers: readonly HelperDefinition[];
+  /** Immutable admitted packaging configuration. */
+  readonly packaging: ChartPackaging;
 
   /**
    * Distinguish constructed, validated chart definitions from structural lookalikes.
@@ -357,6 +376,10 @@ export class ChartDefinition {
     if (schema !== undefined && (!ValueSchema.is(schema) || schema.provenance.kind === 'missing'))
       throw new TimonelError('VALUE_SCHEMA_INVALID');
     this.valuesSchema = schema;
+    this.packaging = snapshotPackaging(
+      Object.hasOwn(options, 'packaging') ? options.packaging : undefined,
+      this.kind === 'library',
+    );
     const helperNames = new Set<string>();
     this.helpers =
       copyArray(Object.hasOwn(options, 'helpers') ? options.helpers : undefined, (definition) => {

@@ -20,6 +20,7 @@ export {
   type ChartDependency,
   type ImportValue,
 } from './contracts/chart.js';
+export type { ChartAsset, ChartPackagingOptions, ChartPackaging } from './contracts/packaging.js';
 export type { ChartValue, ChartValues } from './contracts/chart-values.js';
 export { compileChartDefinitions, type NativeChartFile } from './compiler/dependencies.js';
 

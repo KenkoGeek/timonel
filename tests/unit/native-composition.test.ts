@@ -44,6 +44,7 @@ test('associates native resources by exact definition and preserves physical cha
   const files = await compileChartFiles(root, undefined, components);
   const paths = files.map((file) => file.path);
   assert.deepEqual(paths, [
+    'Chart.lock',
     'Chart.yaml',
     'charts/child/Chart.yaml',
     'charts/child/templates/resources.yaml',

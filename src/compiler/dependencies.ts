@@ -1,9 +1,14 @@
 import { stringify } from 'yaml';
-import { ChartDefinition, type ChartDependency } from '../contracts/chart.js';
+import { PackagingBudget } from './packaging-budget.js';
+import { assertPortableChartPaths } from './portable-paths.js';
+import { ChartDefinition } from '../contracts/chart.js';
 import { TimonelError } from '../contracts/diagnostics.js';
 import type { ChartValues } from '../contracts/chart-values.js';
 import { ImportedChart } from '../importer/imported-chart.js';
+import { readNativeSchemaDocument } from '../type-system/schema.js';
+import { assertOfflineSchema } from '../integrations/helm/offline-schema.js';
 import { collectNativeHelpers, nativeHelperFile } from './templates/native-helpers.js';
+import { appendIgnoreFiles, dependencyMetadata, packagingFiles } from './packaging.js';
 
 /** One generated chart file; relative path is rooted at the chart directory. */
 export interface NativeChartFile {
@@ -11,21 +16,6 @@ export interface NativeChartFile {
   readonly path: string;
   /** Serialized chart data. */
   readonly content: string;
-}
-
-function metadataForDependency(dependency: ChartDependency) {
-  const metadata = ChartDefinition.is(dependency.chart)
-    ? dependency.chart.metadata
-    : dependency.chart.source;
-  return {
-    name: metadata.name,
-    version: metadata.version,
-    repository: '',
-    ...(dependency.alias === undefined ? {} : { alias: dependency.alias }),
-    ...(dependency.conditions?.length ? { condition: dependency.conditions.join(',') } : {}),
-    ...(dependency.tags?.length ? { tags: dependency.tags } : {}),
-    ...(dependency.importValues?.length ? { 'import-values': dependency.importValues } : {}),
-  };
 }
 
 function serialize(value: object): string {
@@ -109,11 +99,22 @@ export function compileChartMetadata(
   rootValues: ChartValues = chart.values,
 ): readonly NativeChartFile[] {
   const files: NativeChartFile[] = [];
+  const budget = new PackagingBudget();
+  function add(...entries: NativeChartFile[]): void {
+    for (const file of entries) {
+      budget.add(Buffer.byteLength(file.content, 'utf8'));
+      files.push(file);
+    }
+  }
   const definitions = new Set<ChartDefinition>();
-  visitNativeCharts(chart, (definition) => definitions.add(definition));
+  const placements: { chart: ChartDefinition; directory: string }[] = [];
+  visitNativeCharts(chart, (definition, directory) => {
+    definitions.add(definition);
+    placements.push({ chart: definition, directory });
+  });
   const helpers = collectNativeHelpers(definitions);
   visitNativeCharts(chart, (definition, directory) => {
-    files.push(
+    add(
       Object.freeze({
         path: directory + 'Chart.yaml',
         content: serialize({
@@ -121,7 +122,7 @@ export function compileChartMetadata(
           ...definition.metadata,
           type: definition.kind === 'library' ? 'library' : 'application',
           ...(definition.dependencies.length
-            ? { dependencies: definition.dependencies.map(metadataForDependency) }
+            ? { dependencies: definition.dependencies.map(dependencyMetadata) }
             : {}),
         }),
       }),
@@ -130,14 +131,23 @@ export function compileChartMetadata(
         content: serialize(directory === '' ? rootValues : definition.values),
       }),
     );
+    if (definition.valuesSchema !== undefined) {
+      const content = readNativeSchemaDocument(definition.valuesSchema);
+      assertOfflineSchema(Buffer.from(content, 'utf8'));
+      add(Object.freeze({ path: directory + 'values.schema.json', content }));
+    }
+    for (const file of packagingFiles(definition))
+      add(Object.freeze({ path: directory + file.path, content: file.content }));
     const helperFile = nativeHelperFile(definition, helpers);
     if (helperFile !== undefined)
-      files.push(
+      add(
         Object.freeze({
           path: directory + helperFile.path,
           content: helperFile.content,
         }),
       );
   });
+  appendIgnoreFiles(files, placements, budget);
+  assertPortableChartPaths(files);
   return Object.freeze(files);
 }

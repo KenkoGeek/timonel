@@ -311,3 +311,14 @@ export function serializeConditionalString(
     '{{ end }}'
   );
 }
+
+/** @internal Emit an owned string expression as inert NOTES text, not template source. */
+export function serializeNoteText(node: ExpressionNode): string {
+  const value = expression(node, { bindings: new Map(), rootValues: true });
+  return (
+    '{{ $tlNote := ' +
+    value +
+    ' }}{{ if not (kindIs "string" $tlNote) }}' +
+    '{{ fail "Timonel: expected string note" }}{{ end }}{{ print $tlNote }}'
+  );
+}

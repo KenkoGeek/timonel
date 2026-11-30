@@ -1,4 +1,5 @@
 import { types } from 'node:util';
+import { isAbsolute } from 'node:path';
 import { ChartDefinition } from '../contracts/chart.js';
 import { CapabilityProfile } from '../contracts/capabilities.js';
 import { snapshotValues } from '../contracts/chart-values.js';
@@ -61,18 +62,23 @@ function data(value: unknown, allowed: readonly string[]): Record<string, unknow
 
 /** @internal Validate the runtime boundary of a dynamically loaded project entry. */
 export function readRigDefinition(value: unknown): RigDefinition {
-  const input = data(value, ['chart', 'capabilities', 'overlay', 'components']);
-  const { chart, capabilities, overlay, components } = input;
+  const input = data(value, ['chart', 'capabilities', 'overlay', 'components', 'helmExecutable']);
+  const { chart, capabilities, overlay, components, helmExecutable } = input;
   if (
     !Object.hasOwn(input, 'chart') ||
     !Object.hasOwn(input, 'capabilities') ||
     !ChartDefinition.is(chart) ||
-    !CapabilityProfile.is(capabilities)
+    !CapabilityProfile.is(capabilities) ||
+    (helmExecutable !== undefined &&
+      (typeof helmExecutable !== 'string' ||
+        !isAbsolute(helmExecutable) ||
+        helmExecutable.includes('\0')))
   )
     invalid();
   return Object.freeze({
     chart,
     capabilities,
+    ...(helmExecutable === undefined ? {} : { helmExecutable }),
     ...(!Object.hasOwn(input, 'overlay') || overlay === undefined
       ? {}
       : { overlay: snapshotValues(overlay) }),
@@ -90,7 +96,9 @@ export function readRigDefinition(value: unknown): RigDefinition {
  * @returns Registration paths, immutable manifest and whether a verified artifact was reused.
  * @throws TimonelError on invalid input, fingerprint drift, unsafe or corrupt
  * registration, conflicting writer, or failed publication.
- * @remarks No compiler-driven network acquisition, Helm execution or cluster access.
+ * @remarks No compiler-driven network acquisition or cluster access.
+ * Explicit effective values validation may execute certified
+ * Helm against a temporary metadata projection before registration.
  * Standard importChart calls remain cache-only during synthesis. The caller
  * controls the project tree and excludes hostile concurrent filesystem mutation.
  * The complete directory becomes visible through one rename; no overwrite or repair.
@@ -115,7 +123,12 @@ export async function rigChart(
       !isContentDigest(expectedFingerprint))
   )
     invalid();
-  const compileInput = data(compileOptions, ['capabilities', 'overlay', 'components']);
+  const compileInput = data(compileOptions, [
+    'capabilities',
+    'overlay',
+    'components',
+    'helmExecutable',
+  ]);
   const definition = readRigDefinition({ ...compileInput, chart });
   const { chart: root, ...snapshot } = definition;
   const profile = definition.capabilities;

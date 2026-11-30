@@ -280,6 +280,20 @@ class Reader {
  * permission to configure arbitrary values. External refs are never loaded.
  */
 const schemaToken = Symbol('value-schema');
+const sourceDocuments = new WeakMap<ValueSchema, string>();
+
+/** @internal Original immutable native schema document, not a derived authoring contract. */
+export function readNativeSchemaDocument(schema: ValueSchema): string {
+  const text = sourceDocuments.get(schema);
+  if (
+    text === undefined ||
+    schema.unknownRegions.length !== 0 ||
+    schema.provenance.supplemental !== undefined ||
+    sha256(text) !== schema.provenance.digest
+  )
+    throw new TimonelError('CHART_NATIVE_VALUES_BLOCKED');
+  return text;
+}
 
 /** @internal Trusted normalized IR composition boundary. Not a package export. */
 export let deriveValueSchema: (
@@ -357,11 +371,13 @@ export class ValueSchema {
     const { text, data } = readSchemaDocument(bytes);
     const reader = new Reader(data);
     const root = reader.read(data, '', 0);
-    return new ValueSchema(
+    const schema = new ValueSchema(
       schemaToken,
       { kind: 'schema', digest: sha256(text) },
       root,
       reader.regions,
     );
+    sourceDocuments.set(schema, text);
+    return schema;
   }
 }

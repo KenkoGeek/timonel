@@ -152,10 +152,13 @@ test('Helm 4.3.2 renders and packages a three-level native and external tree', a
               type: 'object',
               additionalProperties: false,
               properties: {
+                global: { type: 'object', additionalProperties: { type: 'string' } },
                 primary: {
                   type: 'object',
                   additionalProperties: false,
                   properties: {
+                    enabled: { type: 'boolean' },
+                    global: { type: 'object', additionalProperties: { type: 'string' } },
                     count: { type: 'integer', minimum: 0 },
                     label: { type: 'string' },
                     workers: {
@@ -174,7 +177,23 @@ test('Helm 4.3.2 renders and packages a three-level native and external tree', a
                 secondary: {
                   type: 'object',
                   additionalProperties: false,
-                  properties: { enabled: { type: 'boolean' } },
+                  properties: {
+                    enabled: { type: 'boolean' },
+                    global: { type: 'object', additionalProperties: { type: 'string' } },
+                    count: { type: 'integer', minimum: 0 },
+                    label: { type: 'string' },
+                    workers: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        additionalProperties: false,
+                        properties: {
+                          name: { type: 'string' },
+                          queues: { type: 'array', items: { type: 'string' } },
+                        },
+                      },
+                    },
+                  },
                 },
               },
             },

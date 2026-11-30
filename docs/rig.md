@@ -2,7 +2,10 @@
 
 The `rigChart()` library operation and `tl rig` CLI register an immutable,
 content-addressed [build artifact](build-artifact.md) in a local project
-directory. They do not install anything, execute Helm, or access a cluster.
+directory. They do not install anything or access a cluster. By default
+they do not execute Helm. A trusted project entry may explicitly specify
+helmExecutable for effective schema validation before publication;
+see [chart composition](chart-composition.md#explicit-effective-values-validation).
 
 ## Project entry
 

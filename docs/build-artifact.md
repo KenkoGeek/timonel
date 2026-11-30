@@ -74,8 +74,10 @@ evidence, not a signature, permission, or proof of safe installation.
 This stage describes the in-memory chart file tree, not a repacked Helm
 archive, a rendered manifest, or a complete attestation of every authoring
 input. Explicit native components are synthesized before the file digests
-are computed. Native schema packaging and complete deferred resource
-authoring remain separate stages. Use the [rig registry](rig.md) to
+are computed. Complete native schemas are included in the chart file
+digests. An explicit helmExecutable enables effective-values
+validation before synthesis. Complete deferred resource authoring remains
+a separate gate. Use the [rig registry](rig.md) to
 publish and verify a rebuilt artifact locally, and [inspect](inspect.md)
 for admission against a separately trusted digest.
 Helm can reserialize dependencies when

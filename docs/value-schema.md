@@ -96,10 +96,19 @@ null-valued keys during coalescence; a required nullable field is not
 guaranteed to survive as an effective value. The differential fixture
 checks actual parsed effective values with a test-only probe.
 
-The ten negative cases compare Timonel's authoring-time rejection
-with Helm 4.3.2's reference-schema rejection. They are not evidence of
-native packaged runtime schema enforcement: emitting native
-`values.schema.json` is T083. General coalescing, import-values,
-conditional dependency validation and inherited null behavior still
-require the remaining effective-value certification gates. Multi-document
-values support is T101. See [chart composition](chart-composition.md).
+The ten negative cases compare Timonel's authoring-time rejection,
+explicit effective-values validation, native packaged-schema rejection and
+Helm's independent reference chart. Complete admitted native schema
+documents are preserved in the artifact and enforced by Helm.
+
+For validation before synthesis or registration, pass an explicit
+`helmExecutable` to compile, buildArtifact or rigChart. Metadata-only
+validation uses certified Helm 4.3.2 without evaluating chart
+templates. It covers globals, aliases, enabled dependencies, imports and
+null processing using the actual Helm engine. Baked overlays and
+deployment-time values files can differ; see
+[chart composition](chart-composition.md#explicit-effective-values-validation).
+Mixed trees with complete original offline-compatible schemas are also
+admitted to the explicit effective gate. Incomplete or supplemental
+imported contracts fail closed; their reconciliation remains a separate gate.
+Multi-document values support is T101.

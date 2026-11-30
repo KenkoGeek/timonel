@@ -111,7 +111,11 @@ test('native-only chart compiles typed custom resources and defers fields to rea
             type: 'object',
             additionalProperties: false,
             required: ['enabled', 'message'],
-            properties: { enabled: { type: 'boolean' }, message: { type: 'string' } },
+            properties: {
+              enabled: { type: 'boolean' },
+              message: { type: 'string' },
+              global: { type: 'object', additionalProperties: false },
+            },
           },
         },
       }),
@@ -196,7 +200,10 @@ test('native-only chart compiles typed custom resources and defers fields to rea
   verify(render(chartPath, '-f', overrides), message, 'PROD', 'scoped-child');
   for (const wrong of [123, true, null, [], {}]) {
     await writeFile(overrides, JSON.stringify({ message: wrong }));
-    assert.throws(() => render(chartPath, '-f', overrides), /Timonel: expected string field/);
+    assert.throws(
+      () => render(chartPath, '-f', overrides),
+      /values don't meet the specifications of the schema\(s\)/,
+    );
   }
   await writeFile(overrides, JSON.stringify({ message: '', profile: '' }));
   verify(render(chartPath, '-f', overrides), '', '');

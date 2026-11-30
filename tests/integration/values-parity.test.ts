@@ -204,7 +204,7 @@ test('HC03 native defaults and environment overlays match independent Helm value
   const components = [new Component({ id: 'fleet', chart: root, resources: rootResources })];
   const native = join(base, 'native', 'fleet');
   const ref = join(base, 'reference', 'fleet');
-  const files = await compileChartFiles(root, overlay, components);
+  const files = await compileChartFiles(root, overlay, components, helm);
   assert.deepEqual(await compileChartFiles(root, overlay, components), files);
   for (const file of files) {
     assert.ok('content' in file);
@@ -281,7 +281,13 @@ test('HC03 native defaults and environment overlays match independent Helm value
       '',
     ].join('\n'),
   );
-  // Schema files are independent oracle inputs; native packaging is T083.
+  // The independently authored reference uses the same explicit schema contract.
+  // The native schemas must be exactly the compiler's packaged documents.
+  assert.deepEqual(await readFile(join(native, 'values.schema.json')), schemaBytes);
+  assert.deepEqual(
+    await readFile(join(native, 'charts/worker/values.schema.json')),
+    childSchemaBytes,
+  );
   await put(ref, 'values.schema.json', schemaBytes);
   await put(ref, 'charts/worker/values.schema.json', childSchemaBytes);
   await put(
@@ -406,7 +412,21 @@ test('HC03 native defaults and environment overlays match independent Helm value
         error.stderr.includes("values don't meet the specifications of the schema(s)"),
       label,
     );
-    t.diagnostic('Rejected by authoring validator and reference Helm schema: ' + label);
+    await assert.rejects(
+      compileChartFiles(root, invalid, components, helm),
+      (error: unknown) =>
+        error instanceof TimonelError && error.diagnostic.code === 'CHART_NATIVE_VALUES_BLOCKED',
+      label,
+    );
+    assert.throws(
+      () => render(native, '-f', valuesFile),
+      /values don't meet the specifications of the schema\(s\)/,
+      label,
+    );
+    t.diagnostic(
+      'Rejected by authoring validator, effective validator, native and reference Helm schemas: ' +
+        label,
+    );
   }
   // Compare a real -f environment overlay with the compiled (baked) overlay.
   await writeFile(valuesFile, JSON.stringify(overlay));

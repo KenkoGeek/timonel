@@ -1,6 +1,4 @@
 import type { ChartDefinition } from '../contracts/chart.js';
-import type { ChartValues } from '../contracts/chart-values.js';
-import { validateAuthoredConfiguration } from './overlays.js';
 import { TimonelError } from '../contracts/diagnostics.js';
 import { ImportedChart } from '../importer/imported-chart.js';
 import type { ChartLock } from '../registry/lock.js';
@@ -29,9 +27,7 @@ export interface ImportedChartFile {
 /** @internal Validate and materialize imported archive entries without IO to origins. */
 export async function importedDependencyFiles(
   root: ChartDefinition,
-  rootValues: ChartValues = root.values,
 ): Promise<readonly ImportedChartFile[]> {
-  await validateAuthoredConfiguration(root, rootValues);
   const files: ImportedChartFile[] = [];
   const checked = new Map<
     ImportedChart,
