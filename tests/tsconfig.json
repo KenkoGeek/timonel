@@ -10,5 +10,11 @@
     "erasableSyntaxOnly": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["unit/**/*.ts", "types/**/*.ts", "fixtures/**/*.ts", "integration/**/*.ts"]
+  "include": [
+    "unit/**/*.ts",
+    "types/**/*.ts",
+    "fixtures/**/*.ts",
+    "integration/**/*.ts",
+    "e2e/**/*.ts"
+  ]
 }

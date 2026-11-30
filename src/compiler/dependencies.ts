@@ -113,6 +113,7 @@ export function compileChartMetadata(
     placements.push({ chart: definition, directory });
   });
   const helpers = collectNativeHelpers(definitions);
+  const crdNames = new Set<string>();
   visitNativeCharts(chart, (definition, directory) => {
     add(
       Object.freeze({
@@ -136,8 +137,13 @@ export function compileChartMetadata(
       assertOfflineSchema(Buffer.from(content, 'utf8'));
       add(Object.freeze({ path: directory + 'values.schema.json', content }));
     }
-    for (const file of packagingFiles(definition))
+    for (const file of packagingFiles(definition)) {
+      if (file.path.startsWith('crds/')) {
+        if (crdNames.has(file.path)) throw new TimonelError('CHART_FILE_COLLISION');
+        crdNames.add(file.path);
+      }
       add(Object.freeze({ path: directory + file.path, content: file.content }));
+    }
     const helperFile = nativeHelperFile(definition, helpers);
     if (helperFile !== undefined)
       add(

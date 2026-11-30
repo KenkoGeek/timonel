@@ -18,7 +18,12 @@ import { TimonelError } from '../../../contracts/diagnostics.js';
 
 // Generated upstream constructs already provide the exact typed Kubernetes
 // contracts. No local replacement implementation is needed for these.
-export { KubeConfigMap, KubeServiceAccount } from 'cdk8s-plus-34/lib/imports/k8s.js';
+export {
+  KubeConfigMap,
+  KubeServiceAccount,
+  KubeJob,
+  KubePod,
+} from 'cdk8s-plus-34/lib/imports/k8s.js';
 
 /** @internal Explicit workload inputs for the temporary native bridge. */
 export interface WorkloadOptions {

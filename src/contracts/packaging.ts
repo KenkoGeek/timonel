@@ -2,6 +2,7 @@ import { types } from 'node:util';
 import { isAlias, isMap, parseAllDocuments, visit } from 'yaml';
 import { TimonelError } from './diagnostics.js';
 import { readExpression, type Expression } from './expressions.js';
+import { readStaticCrd, type StaticCrd } from './static-crd.js';
 import { projectPathSegments } from '../compiler/filesystem.js';
 
 /** Explicit UTF-8 data asset; its path is relative to the chart's assets directory. */
@@ -18,6 +19,8 @@ export interface ChartPackagingOptions {
   readonly assets?: readonly ChartAsset[];
   /** Exact declared asset paths to exclude from Helm directory loading and packaging. */
   readonly ignoreAssets?: readonly string[];
+  /** Branded static CRDs, emitted only under crds/. */
+  readonly crds?: readonly StaticCrd[];
 }
 
 /** Immutable admitted packaging configuration. */
@@ -25,6 +28,7 @@ export interface ChartPackaging {
   readonly notes: readonly Expression<string>[];
   readonly assets: readonly ChartAsset[];
   readonly ignoreAssets: readonly string[];
+  readonly crds: readonly StaticCrd[];
 }
 
 function invalid(): never {
@@ -126,12 +130,23 @@ function asset(value: unknown, charge: (size: number) => void): ChartAsset {
 
 /** @internal Snapshot plain, explicitly declared packaging inputs. */
 export function snapshotPackaging(input: unknown, library: boolean): ChartPackaging {
-  const data = input === undefined ? {} : record(input, ['notes', 'assets', 'ignoreAssets']);
+  const data =
+    input === undefined ? {} : record(input, ['notes', 'assets', 'ignoreAssets', 'crds']);
   const notes = list(data.notes, (value) => {
     readExpression(value as Expression<string>);
     return value as Expression<string>;
   });
-  if (library && notes.length) invalid();
+  let crdBytes = 0;
+  const crdNames = new Set<string>();
+  const crds = list(data.crds, (value) => {
+    const entry = readStaticCrd(value);
+    if (crdNames.has(entry.name)) invalid();
+    crdNames.add(entry.name);
+    crdBytes += Buffer.byteLength(entry.content, 'utf8');
+    if (crdBytes > 32 * 1024 * 1024) invalid();
+    return value as StaticCrd;
+  });
+  if (library && (notes.length || crds.length)) invalid();
   let bytes = 0;
   const assets = [
     ...list(data.assets, (value) =>
@@ -158,6 +173,7 @@ export function snapshotPackaging(input: unknown, library: boolean): ChartPackag
     invalid();
   return Object.freeze({
     notes,
+    crds,
     assets: Object.freeze(assets),
     ignoreAssets: Object.freeze(ignoreAssets),
   });

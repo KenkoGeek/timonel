@@ -13,6 +13,7 @@ import { TimonelError } from '../../contracts/diagnostics.js';
 import type { NativeChartFile } from '../../compiler/dependencies.js';
 import type { HelperRegistry } from '../../compiler/templates/serialize.js';
 import { renderConditionalResource } from './resource-condition.js';
+import { applyHookAnnotations } from '../../compiler/lifecycle.js';
 
 // Capture upstream synthesis rather than dispatching to caller overrides.
 const synthesizeChart = Chart.prototype.toJson;
@@ -124,14 +125,16 @@ export async function compileCdk8sResources(
     if (source === undefined) return invalid();
     admitted.delete(key);
     const admission = customResourceAdmission(source);
-    if (admission !== undefined) validations.push({ schema: admission.schema, resource });
-    else assertTypedBuiltinManifest(resource);
-    const bound = renderBoundConfigMap(source, resource, registry);
+    if (admission === undefined) assertTypedBuiltinManifest(resource);
+    const renderedResource = applyHookAnnotations(source, resource);
+    if (admission !== undefined)
+      validations.push({ schema: admission.schema, resource: renderedResource });
+    const bound = renderBoundConfigMap(source, renderedResource, registry);
     if (bound !== undefined) {
       documents.push(renderConditionalResource(source, '\n---\n' + bound + '\n'));
       continue;
     }
-    const yaml = stringify(resource, {
+    const yaml = stringify(renderedResource, {
       aliasDuplicateObjects: false,
       lineWidth: 0,
       sortMapEntries: true,

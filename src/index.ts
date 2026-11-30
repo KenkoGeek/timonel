@@ -20,6 +20,12 @@ export {
   type ChartDependency,
   type ImportValue,
 } from './contracts/chart.js';
+export {
+  StaticCrd,
+  type StaticCrdOptions,
+  type StaticCrdVersion,
+  type StaticCrdSchema,
+} from './contracts/static-crd.js';
 export type { ChartAsset, ChartPackagingOptions, ChartPackaging } from './contracts/packaging.js';
 export type { ChartValue, ChartValues } from './contracts/chart-values.js';
 export { compileChartDefinitions, type NativeChartFile } from './compiler/dependencies.js';
@@ -53,6 +59,15 @@ export {
   type CompiledTemplateProgram,
 } from './compiler/templates/serialize.js';
 
+export {
+  registerHook,
+  registerHelmTest,
+  type HelmTestOptions,
+  type HookOptions,
+  type HookEvent,
+  type HookDeletePolicy,
+  type HookOutputLogPolicy,
+} from './compiler/lifecycle.js';
 export { compileCdk8sChart } from './integrations/cdk8s/index.js';
 export { conditionResource } from './integrations/cdk8s/resource-condition.js';
 export {

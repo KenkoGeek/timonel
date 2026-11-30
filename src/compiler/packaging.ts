@@ -2,6 +2,7 @@ import { stringify } from 'yaml';
 import { IgnoreBudget, type PackagingBudget } from './packaging-budget.js';
 import type { ChartDefinition, ChartDependency } from '../contracts/chart.js';
 import { ImportedChart } from '../importer/imported-chart.js';
+import { readStaticCrd } from '../contracts/static-crd.js';
 import { readExpression } from '../contracts/expressions.js';
 import type { NativeChartFile } from './dependencies.js';
 import { sha256 } from './digest.js';
@@ -70,6 +71,10 @@ export function packagingFiles(chart: ChartDefinition): readonly NativeChartFile
         .map((note) => serializeNoteText(readExpression(note)))
         .join(''),
     });
+  for (const crd of chart.packaging.crds) {
+    const entry = readStaticCrd(crd);
+    files.push({ path: 'crds/' + entry.name + '.yaml', content: entry.content });
+  }
   for (const asset of chart.packaging.assets)
     files.push({ path: 'assets/' + asset.path, content: asset.content });
   return Object.freeze(files.map((file) => Object.freeze(file)));
