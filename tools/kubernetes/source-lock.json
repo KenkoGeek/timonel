@@ -1,0 +1,602 @@
+[
+  {
+    "version": "1.34.0",
+    "sourceCommit": "f28b4c9efbca5c5c0af716d9f2d5702667ee8a45",
+    "documents": [
+      {
+        "file": "api__v1_openapi.json",
+        "sha256": "737fe1c001340793f6536d2466e4f01d728915ae7851d2ef25a5b8cf3d48667d"
+      },
+      {
+        "file": "apis__admissionregistration.k8s.io__v1_openapi.json",
+        "sha256": "f8213c7b25620ed1f482c111daf7295248e7213fce4e1f07f45839725e03bab7"
+      },
+      {
+        "file": "apis__admissionregistration.k8s.io__v1alpha1_openapi.json",
+        "sha256": "5fe4e85e5c4120e805c63564d4de0584147b80f21e870d6312492b900bf116b2"
+      },
+      {
+        "file": "apis__admissionregistration.k8s.io__v1beta1_openapi.json",
+        "sha256": "838b355b60532bcf8c444c86f08d2afd1444c72e8704d12db12c1e1df346b171"
+      },
+      {
+        "file": "apis__apiextensions.k8s.io__v1_openapi.json",
+        "sha256": "e67d9d38b1cd5d7e74181275586105f58c5ac0d364f619dfe1dd2d63f11a2eb4"
+      },
+      {
+        "file": "apis__apiregistration.k8s.io__v1_openapi.json",
+        "sha256": "614a4e611e8f6fc813759ab6ef7b4055c3967ed5533b016d47ad1a513841e632"
+      },
+      {
+        "file": "apis__apps__v1_openapi.json",
+        "sha256": "147ad5dbbda4995e97bddca19381e6cac57c3597a06d8a0b02e4c4a6936ea325"
+      },
+      {
+        "file": "apis__authentication.k8s.io__v1_openapi.json",
+        "sha256": "cdeaa12db780e0b50d1edc547952997b2afc6c03087fa26c9b9e0da03ab49e8e"
+      },
+      {
+        "file": "apis__authorization.k8s.io__v1_openapi.json",
+        "sha256": "0c108794867b569e6b7f05523a3bfb6efcaa6ebca6d8d63532c18644ed668ffa"
+      },
+      {
+        "file": "apis__autoscaling__v1_openapi.json",
+        "sha256": "5618cdcac759c1e919ff88f99c8054d01384a2dec9c2f7dc9d6b399fef08f1c9"
+      },
+      {
+        "file": "apis__autoscaling__v2_openapi.json",
+        "sha256": "72763d98567526639588cc27baa28d350adf970b6682c64b71f24315b665d380"
+      },
+      {
+        "file": "apis__batch__v1_openapi.json",
+        "sha256": "461d5f2b1fe6b81ae5832040cfe4d0ba717fda3f7d2218dd9d54f8bb88a7709f"
+      },
+      {
+        "file": "apis__certificates.k8s.io__v1_openapi.json",
+        "sha256": "3090044d30bdc5582975a23f90303f6adea922ada75db25d1f344bc4d2ad7b94"
+      },
+      {
+        "file": "apis__certificates.k8s.io__v1alpha1_openapi.json",
+        "sha256": "b9e84f0972e208cba06b173ce4559eff84ae7ac4e7b976fb0536be75092535ee"
+      },
+      {
+        "file": "apis__certificates.k8s.io__v1beta1_openapi.json",
+        "sha256": "1e30e10b0048e965cb02a9956bc0f0a863d9a71843a13913044148fb37e99110"
+      },
+      {
+        "file": "apis__coordination.k8s.io__v1_openapi.json",
+        "sha256": "32e5f290ef2b787989f2903ba7642b0b43b15adef246c421329b5507095f94b2"
+      },
+      {
+        "file": "apis__coordination.k8s.io__v1alpha2_openapi.json",
+        "sha256": "c6c667565ba4e47ca9ec7f0f1675d2abfa86e39afde573c7cb195117fe563e9d"
+      },
+      {
+        "file": "apis__coordination.k8s.io__v1beta1_openapi.json",
+        "sha256": "2a09fce9afe9a434ba4547c3baefce5271520139b55074a89c615fe4b3578073"
+      },
+      {
+        "file": "apis__discovery.k8s.io__v1_openapi.json",
+        "sha256": "7abfdd21e4d5732e9bbfa8ea7ed921b820ca64e678700c29321e238ecf0e6bd6"
+      },
+      {
+        "file": "apis__events.k8s.io__v1_openapi.json",
+        "sha256": "45a79c02322f7bbc89d593c13703ebc0671e929b67d96b74d501bc6617607cc1"
+      },
+      {
+        "file": "apis__flowcontrol.apiserver.k8s.io__v1_openapi.json",
+        "sha256": "ebe946feded8da65e7259bf4cdc5091be81df8248834184981d967f8200b912d"
+      },
+      {
+        "file": "apis__internal.apiserver.k8s.io__v1alpha1_openapi.json",
+        "sha256": "e70de7e81ddd85527aa5590f418d981047b5455b3dc1b45d9e53933a5bb0bbf2"
+      },
+      {
+        "file": "apis__networking.k8s.io__v1_openapi.json",
+        "sha256": "22a2799c8570e71d909c0c645fe91f995de023ecd4fa27f7dd139941b02a6bcd"
+      },
+      {
+        "file": "apis__networking.k8s.io__v1beta1_openapi.json",
+        "sha256": "32f1f2177a4f859c5160ae842ab37900ffd6b034e7a809e1815b0dc2c4531120"
+      },
+      {
+        "file": "apis__node.k8s.io__v1_openapi.json",
+        "sha256": "54f40f1e3ff5fb7d7f1629de1f484a1617c4f48a7cebb05a77e47e2238270d41"
+      },
+      {
+        "file": "apis__policy__v1_openapi.json",
+        "sha256": "1b2480c50416d654ee25fc3443831610281ae1071366b553bd05e3782844f152"
+      },
+      {
+        "file": "apis__rbac.authorization.k8s.io__v1_openapi.json",
+        "sha256": "d6d18974b0d7fc6ac7e89584d53ecc8616875e3097c02cc7dd706de6efd57fd4"
+      },
+      {
+        "file": "apis__resource.k8s.io__v1_openapi.json",
+        "sha256": "27e6082c1615229bb1c5d487c13ac5ec252d238dd42601233de831e102baeea0"
+      },
+      {
+        "file": "apis__resource.k8s.io__v1alpha3_openapi.json",
+        "sha256": "4ec635dc33d603c7ad950d19ee5cafeff85ee4ef7750aa9cf00f9af285d35914"
+      },
+      {
+        "file": "apis__resource.k8s.io__v1beta1_openapi.json",
+        "sha256": "8d734903020eac28d2fe0db287f4ab764dfedf1e41f09905087f9d702876db43"
+      },
+      {
+        "file": "apis__resource.k8s.io__v1beta2_openapi.json",
+        "sha256": "43ec5b0812c79b538ecc39b388aff621c919dee807ff8aaab103ceaaaa46e9a5"
+      },
+      {
+        "file": "apis__scheduling.k8s.io__v1_openapi.json",
+        "sha256": "54e553f4189463a3a364bee94db656b2d742960f98c05408a2e16c3a24f1f367"
+      },
+      {
+        "file": "apis__storage.k8s.io__v1_openapi.json",
+        "sha256": "509afce05a4ef0b7a34b839e3d57303859f2498f0508bb9edc23214c52319cb3"
+      },
+      {
+        "file": "apis__storage.k8s.io__v1alpha1_openapi.json",
+        "sha256": "bd4d47e86a9710df3116552168c580dfda3455e402795be97cf224bd1f951b01"
+      },
+      {
+        "file": "apis__storage.k8s.io__v1beta1_openapi.json",
+        "sha256": "2427eafab5432763ce3789c8f6565c9ec3dde42e1fed090139b3a00709ce86bc"
+      },
+      {
+        "file": "apis__storagemigration.k8s.io__v1alpha1_openapi.json",
+        "sha256": "48125d4f260a85b0d8af6e81cfb93945e181ba4c61d673b99a398896766f5d73"
+      }
+    ]
+  },
+  {
+    "version": "1.35.0",
+    "sourceCommit": "66452049f3d692768c39c797b21b793dce80314e",
+    "documents": [
+      {
+        "file": "api__v1_openapi.json",
+        "sha256": "45666551cf0928e4e8a9b88508f9b23aa78d2341aa27b0587457b2694717fcc1"
+      },
+      {
+        "file": "apis__admissionregistration.k8s.io__v1_openapi.json",
+        "sha256": "bb1fb9432100db52e6e4d6d64f649cc62a6bb91014084c6d21b128652f41ecd6"
+      },
+      {
+        "file": "apis__admissionregistration.k8s.io__v1alpha1_openapi.json",
+        "sha256": "6862547cff2125f72ee436518ee499595951cd0b4c4b369f045a6ced0a0a0be8"
+      },
+      {
+        "file": "apis__admissionregistration.k8s.io__v1beta1_openapi.json",
+        "sha256": "af15890ecab6ef94c7804fecd8ee3ebacfdbb78cbabb4494b61104dbf3f77ca0"
+      },
+      {
+        "file": "apis__apiextensions.k8s.io__v1_openapi.json",
+        "sha256": "f6eb40887f8ce499c83f6032da1b35f980ecf8e6a312c06078f1356e3aa3d3e4"
+      },
+      {
+        "file": "apis__apiregistration.k8s.io__v1_openapi.json",
+        "sha256": "ac954399fa80c6e87f95858b50f5602f899e1307d37be47f38f1959783315daa"
+      },
+      {
+        "file": "apis__apps__v1_openapi.json",
+        "sha256": "8f22326dfd8be012bc6247e44bb6adb8070079c0ca9c0a527840811bccf3482e"
+      },
+      {
+        "file": "apis__authentication.k8s.io__v1_openapi.json",
+        "sha256": "cdeaa12db780e0b50d1edc547952997b2afc6c03087fa26c9b9e0da03ab49e8e"
+      },
+      {
+        "file": "apis__authorization.k8s.io__v1_openapi.json",
+        "sha256": "0c108794867b569e6b7f05523a3bfb6efcaa6ebca6d8d63532c18644ed668ffa"
+      },
+      {
+        "file": "apis__autoscaling__v1_openapi.json",
+        "sha256": "baeafa1354c0f31e75e73706ebc7bafacc9e6ab3f11769dd3534199ce3e93192"
+      },
+      {
+        "file": "apis__autoscaling__v2_openapi.json",
+        "sha256": "7ac4c0478934ff422bc9060266a390f718f03198dde8cd2ba340a429a3a950cd"
+      },
+      {
+        "file": "apis__batch__v1_openapi.json",
+        "sha256": "75375a3f73cf46fc9351dcf21fd57192acbebb2bae96170b0831af75e860efc4"
+      },
+      {
+        "file": "apis__certificates.k8s.io__v1_openapi.json",
+        "sha256": "c34ff08d8e1aeabdc7009943b7236491dc17d0e1c87d2754d821efdc8a8662ab"
+      },
+      {
+        "file": "apis__certificates.k8s.io__v1alpha1_openapi.json",
+        "sha256": "eddcae5601781fd0cacf559e7abf97503417bf459c4a9abd503e80622ecd27d1"
+      },
+      {
+        "file": "apis__certificates.k8s.io__v1beta1_openapi.json",
+        "sha256": "4c7bda26716613abd5da1591a4cc688671d6c8fb502997b9621b83262425b535"
+      },
+      {
+        "file": "apis__coordination.k8s.io__v1_openapi.json",
+        "sha256": "89ceffa4453bdd1d31edfa162d63b74a8eeca6dfea5e1d787e0de2391f9cabef"
+      },
+      {
+        "file": "apis__coordination.k8s.io__v1alpha2_openapi.json",
+        "sha256": "0f0051281bc15fb36c2bb2490982f075d214d68eaa386c821f0d3a3bbde1ee79"
+      },
+      {
+        "file": "apis__coordination.k8s.io__v1beta1_openapi.json",
+        "sha256": "f5fe7239cc79ae6a1498c9938e3b97b229680ef17569c78a69f651a3bc15b939"
+      },
+      {
+        "file": "apis__discovery.k8s.io__v1_openapi.json",
+        "sha256": "588d45f7bae86c0f2a54775d9e8af3f4b08a1d8d4e235df30bae06adc7ce90f1"
+      },
+      {
+        "file": "apis__events.k8s.io__v1_openapi.json",
+        "sha256": "fa533d66d3249840f74ef96ce0607073663eef5025395707a2edc3820bb5c4b6"
+      },
+      {
+        "file": "apis__flowcontrol.apiserver.k8s.io__v1_openapi.json",
+        "sha256": "6427dc1309377af356484863f568a261fa24f62e54d32e4bc53c1720f51da484"
+      },
+      {
+        "file": "apis__internal.apiserver.k8s.io__v1alpha1_openapi.json",
+        "sha256": "8bde7e0212ff9baaf2fd303c8535ed7cbb3cd5d54b4ed2493baf7e8adc9e5605"
+      },
+      {
+        "file": "apis__networking.k8s.io__v1_openapi.json",
+        "sha256": "6b974984cb19f1ef1832fdfa84b67ce600eff1db354cdb49db0edb1cf87e234f"
+      },
+      {
+        "file": "apis__networking.k8s.io__v1beta1_openapi.json",
+        "sha256": "87330a1199787d3c0cded49a192feb2b449b1190b0e6adf51de5a1bace1487b3"
+      },
+      {
+        "file": "apis__node.k8s.io__v1_openapi.json",
+        "sha256": "2193906b2991a786ebb7c2edabd50d0e0a590ecce0e8c3b7c17856ae7f290533"
+      },
+      {
+        "file": "apis__policy__v1_openapi.json",
+        "sha256": "166c6c720025c3b5a03e4cd4698a9dd876de383df07a9c0955cff8da833d51d5"
+      },
+      {
+        "file": "apis__rbac.authorization.k8s.io__v1_openapi.json",
+        "sha256": "b65de9550d92bca038a9f72d3dadea088d268c39aec999c1a215314331af9f6d"
+      },
+      {
+        "file": "apis__resource.k8s.io__v1_openapi.json",
+        "sha256": "5dafcfc0c534fd5d987392fb8fb5d491637273251755aa02b6d28a54f7d2ce34"
+      },
+      {
+        "file": "apis__resource.k8s.io__v1alpha3_openapi.json",
+        "sha256": "b7f15e0929d702b7aaee7f3bf3cdc46a8bcbd429898b4e074609c08de08f2411"
+      },
+      {
+        "file": "apis__resource.k8s.io__v1beta1_openapi.json",
+        "sha256": "37a6940be730819ae92265f4029f65c05f6ed2eb533a9170235939b86f439708"
+      },
+      {
+        "file": "apis__resource.k8s.io__v1beta2_openapi.json",
+        "sha256": "3bd28fea3cb69cac79e029f7f51f8db433b563a6b8cabddcbfd0957f5f5bd862"
+      },
+      {
+        "file": "apis__scheduling.k8s.io__v1_openapi.json",
+        "sha256": "7bce1e2f85c8eb40ba1a821f63726ac9207361182bfaec7239591680e5487d82"
+      },
+      {
+        "file": "apis__scheduling.k8s.io__v1alpha1_openapi.json",
+        "sha256": "0830ac12388b4be606b43b913a2e79bd06955b4eb1b0c93b262515d7ebe05c9a"
+      },
+      {
+        "file": "apis__storage.k8s.io__v1_openapi.json",
+        "sha256": "f5e5ae4c399889482b5228d7264b0d3bbdd0a12cb2358f26eaceffee610d9499"
+      },
+      {
+        "file": "apis__storage.k8s.io__v1beta1_openapi.json",
+        "sha256": "252360a1affa9b950d2eea33de34c2f9f8fb21e8cc53f66239e4d335d2080683"
+      },
+      {
+        "file": "apis__storagemigration.k8s.io__v1beta1_openapi.json",
+        "sha256": "3df99a68e6a84f06c286671fcbd2c2c597152a65c37eee497379a5a2583161e1"
+      }
+    ]
+  },
+  {
+    "version": "1.36.0",
+    "sourceCommit": "ecf6decece6a6de25a57aad9ba90b6ce580f6f78",
+    "documents": [
+      {
+        "file": "api__v1_openapi.json",
+        "sha256": "a3cbb14c08e7832e80776e717a5658a178dccb3562cc5c1238193634b6985ff8"
+      },
+      {
+        "file": "apis__admissionregistration.k8s.io__v1_openapi.json",
+        "sha256": "497d32b28c101b251c4192577794c8b17a5fecdc7551ba5eba0d6ab1bbbace21"
+      },
+      {
+        "file": "apis__admissionregistration.k8s.io__v1alpha1_openapi.json",
+        "sha256": "332952ab1d5b4ad7ff88e58182f7891d967bfde2ce31ce5403a8ae4f8268dff2"
+      },
+      {
+        "file": "apis__admissionregistration.k8s.io__v1beta1_openapi.json",
+        "sha256": "5cbea9331dd716f65aa073e5a3722b0139477266a9be10d2ca0530ad3ad71abd"
+      },
+      {
+        "file": "apis__apiextensions.k8s.io__v1_openapi.json",
+        "sha256": "1c7dd621bece6661867bcc29471f774a46b36c02567d59815c7c72f6d08aa512"
+      },
+      {
+        "file": "apis__apiregistration.k8s.io__v1_openapi.json",
+        "sha256": "d3a0471e3e8ed54872390d5e587a773c6ec750369ab470e35cc2c4a7e75a7e10"
+      },
+      {
+        "file": "apis__apps__v1_openapi.json",
+        "sha256": "4e190f85e4d9bcea04ee9a4a1501205fd4d1902766426c0e3de7efdeaa7395dc"
+      },
+      {
+        "file": "apis__authentication.k8s.io__v1_openapi.json",
+        "sha256": "a024bbc5e65cefbf48d1db9e556b05222f56bde5e70b1782c285da76f6521b44"
+      },
+      {
+        "file": "apis__authorization.k8s.io__v1_openapi.json",
+        "sha256": "6654256e4da02e94d848dfecf10245b6e74769c205822ae6ce709e742a6018d9"
+      },
+      {
+        "file": "apis__autoscaling__v1_openapi.json",
+        "sha256": "42775783d2fa0e55637f1c910361abb5970150c944bcc2bce330cb647d26f1e1"
+      },
+      {
+        "file": "apis__autoscaling__v2_openapi.json",
+        "sha256": "47726b03de581449a6b1ab4323604df6edec4894e199f3059ff1870424d864ad"
+      },
+      {
+        "file": "apis__batch__v1_openapi.json",
+        "sha256": "f39ccc48cf5d51dd6312299624c5033f935a67b8044f4c91f0fb8cdc7391f689"
+      },
+      {
+        "file": "apis__certificates.k8s.io__v1_openapi.json",
+        "sha256": "d8a3339d727913d644016ba2f24aaee9ad4416011066d3baed2c1afc3bf1f6c8"
+      },
+      {
+        "file": "apis__certificates.k8s.io__v1alpha1_openapi.json",
+        "sha256": "46b03068a91dd326ccbeeddf26ed6299c106c83e2c63bebf5eb376e373fa3d69"
+      },
+      {
+        "file": "apis__certificates.k8s.io__v1beta1_openapi.json",
+        "sha256": "049de3b36f5e80b503610a70baea298747bb805d036e96f68388463ce91857b3"
+      },
+      {
+        "file": "apis__coordination.k8s.io__v1_openapi.json",
+        "sha256": "54b9a4143dbe22fa74ed47ae2a3694f844d1c65e7c1012c80667e0c7d0e5112a"
+      },
+      {
+        "file": "apis__coordination.k8s.io__v1alpha2_openapi.json",
+        "sha256": "69f49100f471578cef82b0b294ff49fef5c37c11718d94ae8b8c9ad4e3040bb0"
+      },
+      {
+        "file": "apis__coordination.k8s.io__v1beta1_openapi.json",
+        "sha256": "73bf8fc2779b4c9ebb16c42b13db0e910f73ade7f23b56763c5a50262b6ddca3"
+      },
+      {
+        "file": "apis__discovery.k8s.io__v1_openapi.json",
+        "sha256": "29b42c9d7c944a0902e2738e3a0d4567ddda326292a8dedc75fe74eea7089af1"
+      },
+      {
+        "file": "apis__events.k8s.io__v1_openapi.json",
+        "sha256": "59e3fdad17e39047e9fab4f75fdcc7aaf7269bf1dc148a7f3865ab90e3334e80"
+      },
+      {
+        "file": "apis__flowcontrol.apiserver.k8s.io__v1_openapi.json",
+        "sha256": "9f8b7cd5953c2316b42d12c55339ec4f1b16046a644634256cc02d7312a8d895"
+      },
+      {
+        "file": "apis__internal.apiserver.k8s.io__v1alpha1_openapi.json",
+        "sha256": "b3c5fe27eae1819e5b24095d7e8dc56b478c49b9f2040ea98fe11f9679e8e726"
+      },
+      {
+        "file": "apis__networking.k8s.io__v1_openapi.json",
+        "sha256": "ea25fb66aae62d27a39649461cba91eea96a03c6395b378cc20a019f4dd77306"
+      },
+      {
+        "file": "apis__networking.k8s.io__v1beta1_openapi.json",
+        "sha256": "c64a384190f4fd15d750b8a0658cbb85f09db8e736f91fab998638a86d61814f"
+      },
+      {
+        "file": "apis__node.k8s.io__v1_openapi.json",
+        "sha256": "e08ef6b735b0adeddd6a1451bd46b00971bc84b156136d9d46f80ca207c54cb6"
+      },
+      {
+        "file": "apis__policy__v1_openapi.json",
+        "sha256": "89af0b1d3257e63e6bb55d9e0e9387a5461c27abacadd943e37d973b1c3fa67c"
+      },
+      {
+        "file": "apis__rbac.authorization.k8s.io__v1_openapi.json",
+        "sha256": "060632eb16c82d9d204d23dc70bae49237d206d7bc2d22b812d160ee61a1fb54"
+      },
+      {
+        "file": "apis__resource.k8s.io__v1_openapi.json",
+        "sha256": "db24d1cb24681696af6478da11d530d0b6c288b172526d1425453761fb131e00"
+      },
+      {
+        "file": "apis__resource.k8s.io__v1alpha3_openapi.json",
+        "sha256": "e227ce42630c422e1263e05a452a07e68a00a3ecabb47dd3f49140e6e08887b3"
+      },
+      {
+        "file": "apis__resource.k8s.io__v1beta1_openapi.json",
+        "sha256": "51035c8dcea33c09e125fcf2749daf51cd39b1f515de03638908ae6ce586cdb0"
+      },
+      {
+        "file": "apis__resource.k8s.io__v1beta2_openapi.json",
+        "sha256": "a68c052604b9e17fd2506bd7accf2516b735e8b7a0685aed441511105d2ab0ca"
+      },
+      {
+        "file": "apis__scheduling.k8s.io__v1_openapi.json",
+        "sha256": "c832d22dcc8c28e859a9bc2a01635fe22ccbf7e433ae401a1691b7afde3e0d66"
+      },
+      {
+        "file": "apis__scheduling.k8s.io__v1alpha2_openapi.json",
+        "sha256": "34ef4f4363dd505fc2cca53e55562c926f31d92abc92e055aa1e2410aa479880"
+      },
+      {
+        "file": "apis__storage.k8s.io__v1_openapi.json",
+        "sha256": "b6599cea1616d682816f05a4c2713c5d5284707cb1121af874f0a2eac737d77d"
+      },
+      {
+        "file": "apis__storage.k8s.io__v1beta1_openapi.json",
+        "sha256": "14eb2c1fb06ff752374c2d93ece91be7d09aee28d98fbd46a3905d246f0b9931"
+      },
+      {
+        "file": "apis__storagemigration.k8s.io__v1beta1_openapi.json",
+        "sha256": "9235547d6fe39acf620db96acf742c7dd2075e6268f357926f5b0a07097e7d34"
+      }
+    ]
+  },
+  {
+    "version": "1.37.0",
+    "sourceCommit": "f54c212e3a2f75d674b717a9b29052b20b60aefc",
+    "documents": [
+      {
+        "file": "api__v1_openapi.json",
+        "sha256": "d09ab224a98fb9c0e7fd128b6f395f66b23d43b6635272109dcaaafc4a3dd9c9"
+      },
+      {
+        "file": "apis__admissionregistration.k8s.io__v1_openapi.json",
+        "sha256": "4a54b50b7562d3b220cd2e7fd9547bac9585982968f692bc96e99fdcca42dbc3"
+      },
+      {
+        "file": "apis__admissionregistration.k8s.io__v1alpha1_openapi.json",
+        "sha256": "7d41dcbcf2de444ad4d1d0feaee329aaa8d7a6ac53242e996fdab0e376660222"
+      },
+      {
+        "file": "apis__admissionregistration.k8s.io__v1beta1_openapi.json",
+        "sha256": "9109b819da37019a7c83d957029dbacbf8e34b5c2902e2f97c0f5ce80a38e421"
+      },
+      {
+        "file": "apis__apiextensions.k8s.io__v1_openapi.json",
+        "sha256": "41d85b9f6f2757d35b6645086d5bcadf4904a8f0133b00d77e2576b3feb47d56"
+      },
+      {
+        "file": "apis__apiregistration.k8s.io__v1_openapi.json",
+        "sha256": "a8e1310237c1b7a484ab98cd594f1d98e46e6d4c6ae7d7c9fd2c86f4cd91a19c"
+      },
+      {
+        "file": "apis__apps__v1_openapi.json",
+        "sha256": "e1326db2904fd6356d2f16e6179f8ad8e4800c0112cb74ab3b21da7286df4dbe"
+      },
+      {
+        "file": "apis__authentication.k8s.io__v1_openapi.json",
+        "sha256": "443427d822f77db77202c96df06d453845abc5cc67390180129a67e6c74d421e"
+      },
+      {
+        "file": "apis__authorization.k8s.io__v1_openapi.json",
+        "sha256": "520953628cb42765e372fe5d616421e3743f42bd236bf0b12cfd37781aa37b0f"
+      },
+      {
+        "file": "apis__autoscaling__v1_openapi.json",
+        "sha256": "424e756aa03460e09e39ead79c767dcb0450d0647dd1a4302598d3961c159898"
+      },
+      {
+        "file": "apis__autoscaling__v2_openapi.json",
+        "sha256": "9c0e4bd6cb82e135feddc7c36459d6bebcdd166409e1df64782582420d2db062"
+      },
+      {
+        "file": "apis__batch__v1_openapi.json",
+        "sha256": "39e41a47689d58ed0ba29c7e576fd88a47917b5c00dd2efaab71c9cf90a6b5f7"
+      },
+      {
+        "file": "apis__certificates.k8s.io__v1_openapi.json",
+        "sha256": "ec9984a600f4e8116faa04e64980bfda39ae4ec30333324900c59e0a8b43b4f8"
+      },
+      {
+        "file": "apis__certificates.k8s.io__v1beta1_openapi.json",
+        "sha256": "862c93b791e05332c611c53d6e5ad9aca897e948f268053d0a92d608160567dd"
+      },
+      {
+        "file": "apis__coordination.k8s.io__v1_openapi.json",
+        "sha256": "7799819c8dcc9d851cf8ba6150a8e5d4769299391bf7c04b61fe434533b0a2b3"
+      },
+      {
+        "file": "apis__coordination.k8s.io__v1alpha2_openapi.json",
+        "sha256": "ac7ddea6f340e6b15dc9a64a71b66f9cb8ede1915fc21374425b43fc13d27915"
+      },
+      {
+        "file": "apis__coordination.k8s.io__v1beta1_openapi.json",
+        "sha256": "2b24466baffd395c0a88a6e655c2574277c7dc3ffabadbe3ea3480a02f3f8be8"
+      },
+      {
+        "file": "apis__discovery.k8s.io__v1_openapi.json",
+        "sha256": "ec495888f7179b410d365dca5491d3d928028330ace1337c507c29e800303155"
+      },
+      {
+        "file": "apis__events.k8s.io__v1_openapi.json",
+        "sha256": "d987e47b95996c84d6bd05a30e7064e377793641a442d28f884324d6e2e71693"
+      },
+      {
+        "file": "apis__flowcontrol.apiserver.k8s.io__v1_openapi.json",
+        "sha256": "39016db91b91e617f59cd40e8e8c96b657b583e142c92843f0b603fc99661e27"
+      },
+      {
+        "file": "apis__internal.apiserver.k8s.io__v1alpha1_openapi.json",
+        "sha256": "a8cfae049ce35813a609c15a043850af2f38d458d96f45ca3e6749ce8d945fea"
+      },
+      {
+        "file": "apis__lifecycle.k8s.io__v1alpha1_openapi.json",
+        "sha256": "affaa294525704e113d4e059eb298cb328bd6c2c46e518fcc270ff11845b030f"
+      },
+      {
+        "file": "apis__networking.k8s.io__v1_openapi.json",
+        "sha256": "253b343c3cae24b9c42df30842b55f54d0aed3b30d91c35aa25bf0511f6c7848"
+      },
+      {
+        "file": "apis__node.k8s.io__v1_openapi.json",
+        "sha256": "d36da40a20d350140016227fe371b3b87dcb8493cd0e56ee3b6e5c14680f0d24"
+      },
+      {
+        "file": "apis__policy__v1_openapi.json",
+        "sha256": "21d1bc36490cee723d1785f265de69d98228f1c51522b10f5c6e4c7d213ebb0b"
+      },
+      {
+        "file": "apis__rbac.authorization.k8s.io__v1_openapi.json",
+        "sha256": "58efa60097c0c4bfbde12e27bc14c00bbfd86e927feea109e5e368baee5c6fc0"
+      },
+      {
+        "file": "apis__resource.k8s.io__v1_openapi.json",
+        "sha256": "743996fbedf996cea03b243e83e23b2d254b80d4a0cdcbf8ed8e9874bc449ab6"
+      },
+      {
+        "file": "apis__resource.k8s.io__v1alpha3_openapi.json",
+        "sha256": "9d1665130f5a036c0a2075d89ba08d5500330b23ae27ca3cafda5f0aafeb8fed"
+      },
+      {
+        "file": "apis__resource.k8s.io__v1beta1_openapi.json",
+        "sha256": "c43f1056ca52f2a8d9c7b0c1123315c7863bf4c797ff8461cbdb0963f0080fd0"
+      },
+      {
+        "file": "apis__resource.k8s.io__v1beta2_openapi.json",
+        "sha256": "5b8bbb8c7a14ab015145739dab1486572dc41571c8bd4490dc4f0d9417b7411a"
+      },
+      {
+        "file": "apis__scheduling.k8s.io__v1_openapi.json",
+        "sha256": "c95d06aaea2dbf186b67bd7d1854ee7d06b0be37a8441eb264c6d5db05c33259"
+      },
+      {
+        "file": "apis__scheduling.k8s.io__v1alpha3_openapi.json",
+        "sha256": "f82d942f2614cfd2a5e93f331b2f3bdc84205de7a93dda801aee813f886f39fc"
+      },
+      {
+        "file": "apis__scheduling.k8s.io__v1beta1_openapi.json",
+        "sha256": "9a63eba6a0a0bf0bd6111c0d909a5079c663899783a89d4beaff996db5aa544b"
+      },
+      {
+        "file": "apis__storage.k8s.io__v1_openapi.json",
+        "sha256": "96c4f09112d51adc3d64c73f782927e88956ba6db4fa74b12fff2cf23ea7e5fe"
+      },
+      {
+        "file": "apis__storagemigration.k8s.io__v1_openapi.json",
+        "sha256": "65b0af315e396248fc1b88ac7b9c852f8e4c60350acb95ca1e2eaec4b04d19c7"
+      },
+      {
+        "file": "apis__storagemigration.k8s.io__v1beta1_openapi.json",
+        "sha256": "cdd86caa43e1f1095240ff429bf8cc34bad101155a57ee8f16739ab452703819"
+      }
+    ]
+  }
+]

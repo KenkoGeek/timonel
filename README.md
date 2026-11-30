@@ -24,7 +24,9 @@ pnpm install --frozen-lockfile
 pnpm build
 ```
 
-See [AGENTS.md](AGENTS.md) for the engineering rules.
+See [AGENTS.md](AGENTS.md) for the engineering rules and the
+[versioned Kubernetes authoring profiles](docs/kubernetes-schemas.md)
+for the current schema-backed API and its coverage limits.
 
 ## License
 

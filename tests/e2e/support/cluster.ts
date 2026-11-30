@@ -108,6 +108,7 @@ export function connectDisposableCluster(
     TIMONEL_TEST_CLUSTER: cluster,
     TIMONEL_TEST_API_SERVER: server,
     TIMONEL_TEST_WORKLOAD_IMAGE: image,
+    TIMONEL_TEST_KUBE_VERSION: kubeVersion = 'v1.37.0',
     KUBECONFIG: config,
   } = environment;
   assert.ok(
@@ -195,12 +196,13 @@ export function connectDisposableCluster(
   assert.equal(kube('config', 'get-contexts', '-o', 'name').trim(), context);
   assert.equal(kube('config', 'current-context').trim(), context);
   const version = JSON.parse(kube('version', '-o', 'json'));
-  assert.equal(version.clientVersion.gitVersion, 'v1.37.0');
-  assert.equal(version.serverVersion.gitVersion, 'v1.37.0');
+  assert.ok(['v1.34.0', 'v1.35.0', 'v1.36.1', 'v1.37.0'].includes(kubeVersion));
+  assert.equal(version.clientVersion.gitVersion, kubeVersion);
+  assert.equal(version.serverVersion.gitVersion, kubeVersion);
   const nodes = JSON.parse(kube('get', 'nodes', '-o', 'json'));
   assert.equal(nodes.items.length, 1);
   assert.equal(nodes.items[0].metadata.name, cluster + '-control-plane');
   kube('wait', '--for=condition=Ready', 'nodes', '--all', '--timeout=90s');
   assert.equal(kube('get', '--raw', '/readyz').trim(), 'ok');
-  return Object.freeze({ helm, base, image, namespace, kube, kubeInput, h });
+  return Object.freeze({ helm, base, image, namespace, kubeVersion, kube, kubeInput, h });
 }

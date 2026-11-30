@@ -68,6 +68,47 @@ export {
   type HookDeletePolicy,
   type HookOutputLogPolicy,
 } from './compiler/lifecycle.js';
+export {
+  createConfigMap,
+  createSecret,
+  createServiceAccount,
+  createNamespace,
+  createRole,
+  createClusterRole,
+  createPriorityClass,
+  createVolumeAttributesClass,
+  createRoleBinding,
+  createClusterRoleBinding,
+  createStorageClass,
+  createIngressClass,
+  createRuntimeClass,
+} from './integrations/kubernetes/constructors.js';
+export {
+  createPod,
+  createDeployment,
+  createJob,
+  createService,
+  createNetworkPolicy,
+  createHorizontalPodAutoscaler,
+  createValidatingAdmissionPolicy,
+  createValidatingAdmissionPolicyBinding,
+} from './integrations/kubernetes/workload-constructors.js';
+export {
+  createStatefulSet,
+  createDaemonSet,
+  createCronJob,
+  createIngress,
+  createPersistentVolumeClaim,
+  createPodDisruptionBudget,
+} from './integrations/kubernetes/additional-constructors.js';
+export {
+  kubernetesSchemaEvidence,
+  kubernetesApiAvailable,
+  type KubernetesVersion,
+  type SchemaBackedKind,
+  type KubernetesResourceProps,
+  type KubernetesSchemaEvidence,
+} from './integrations/kubernetes/schema.js';
 export { compileCdk8sChart } from './integrations/cdk8s/index.js';
 export { conditionResource } from './integrations/cdk8s/resource-condition.js';
 export {

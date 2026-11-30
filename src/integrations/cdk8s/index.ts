@@ -14,6 +14,8 @@ import type { NativeChartFile } from '../../compiler/dependencies.js';
 import type { HelperRegistry } from '../../compiler/templates/serialize.js';
 import { renderConditionalResource } from './resource-condition.js';
 import { applyHookAnnotations } from '../../compiler/lifecycle.js';
+import { assertKubernetesResource, assertBuiltinApiAvailable } from '../kubernetes/schema.js';
+import type { CapabilityProfile } from '../../contracts/capabilities.js';
 
 // Capture upstream synthesis rather than dispatching to caller overrides.
 const synthesizeChart = Chart.prototype.toJson;
@@ -60,6 +62,7 @@ export async function compileCdk8sChart(chart: Chart): Promise<readonly NativeCh
 export async function compileCdk8sResources(
   chart: Chart,
   registry: HelperRegistry,
+  capabilities?: CapabilityProfile,
 ): Promise<readonly NativeChartFile[]> {
   if (
     types.isProxy(chart) ||
@@ -125,8 +128,12 @@ export async function compileCdk8sResources(
     if (source === undefined) return invalid();
     admitted.delete(key);
     const admission = customResourceAdmission(source);
-    if (admission === undefined) assertTypedBuiltinManifest(resource);
+    if (admission === undefined) {
+      assertTypedBuiltinManifest(resource);
+      assertBuiltinApiAvailable(source, capabilities);
+    }
     const renderedResource = applyHookAnnotations(source, resource);
+    assertKubernetesResource(source, renderedResource, capabilities);
     if (admission !== undefined)
       validations.push({ schema: admission.schema, resource: renderedResource });
     const bound = renderBoundConfigMap(source, renderedResource, registry);

@@ -89,6 +89,7 @@ run_scenario() (
   env -i PATH="$PATH" HOME="$base" TMPDIR="$base" KUBECONFIG="$config" \
     TIMONEL_TEST_HELM="$TIMONEL_TEST_HELM" TIMONEL_TEST_KUBECTL="$TIMONEL_TEST_KUBECTL" \
     TIMONEL_TEST_RUN_DIR="$base" TIMONEL_TEST_CLUSTER="$name" \
+    TIMONEL_TEST_KUBE_VERSION="$KUBE_VERSION" \
     TIMONEL_TEST_API_SERVER="https://$endpoint" TIMONEL_TEST_WORKLOAD_IMAGE="$tag" \
     node --test "$root/$1"
 )

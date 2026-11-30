@@ -79,8 +79,9 @@ The pinned generated bindings contain some arbitrary-JSON fields.
 ControllerRevision, StorageVersion, CustomResourceDefinition, DeviceClass,
 ResourceClaim and ResourceClaimTemplate (including list variants) require
 an explicit schema-backed constructor instead of the implicit built-in
-admission. Untyped managed fields are rejected. T085 and T087 expand
-versioned built-in and structural CRD schema coverage. Generated classes
+admission. Untyped managed fields are rejected. T085 adds [versioned built-in
+authoring profiles](kubernetes-schemas.md); T087 expands structural CRD
+schema coverage. Generated classes
 and author-supplied schemas are trusted code/contracts, not a sandbox.
 This boundary does not certify all Kubernetes schemas, admission webhooks,
 controller behavior or CRD installation. The current supported custom

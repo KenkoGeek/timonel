@@ -168,7 +168,7 @@ export async function compileChartFilesWithProfile(
   helmExecutable: string | undefined,
   capabilities?: CapabilityProfile,
 ): Promise<readonly ChartFile[]> {
-  const emit = nativeResourceEmitter(root, snapshotComponents(components));
+  const emit = nativeResourceEmitter(root, snapshotComponents(components), capabilities);
   return composeMixedChart(root, emit, overlay, helmExecutable, capabilities);
 }
 

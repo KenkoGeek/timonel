@@ -1,6 +1,7 @@
 import { types } from 'node:util';
 import type { Chart } from 'cdk8s';
 import { Component } from '../contracts/voyage.js';
+import type { CapabilityProfile } from '../contracts/capabilities.js';
 import type { ChartDefinition } from '../contracts/chart.js';
 import { TimonelError } from '../contracts/diagnostics.js';
 import { compileCdk8sResources } from '../integrations/cdk8s/index.js';
@@ -46,6 +47,7 @@ export function snapshotComponents(input: unknown): readonly Component[] {
 export function nativeResourceEmitter(
   root: ChartDefinition,
   components: readonly Component[],
+  capabilities?: CapabilityProfile,
 ): (chart: ChartDefinition) => Promise<readonly NativeChartFile[]> {
   const reachable = new Set<ChartDefinition>();
   visitNativeCharts(root, (chart) => reachable.add(chart));
@@ -57,6 +59,8 @@ export function nativeResourceEmitter(
   }
   return async (chart) => {
     const resources = byDefinition.get(chart);
-    return resources === undefined ? Object.freeze([]) : compileCdk8sResources(resources, helpers);
+    return resources === undefined
+      ? Object.freeze([])
+      : compileCdk8sResources(resources, helpers, capabilities);
   };
 }
