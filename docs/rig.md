@@ -48,14 +48,17 @@ has been compared against a freshly rebuilt result.
 
 Offline mode is always enabled. The standard `importChart()` implementation
 from the same installed Timonel instance is restricted to verified cached
-lock replay throughout entry loading and its asynchronous factory. Fresh
+lock replay throughout entry loading, its asynchronous factory and
+native construct synthesis inside `rigChart`. Fresh
 local or remote acquisition is rejected, even when network access has been
 explicitly requested by the entry. Acquire dependencies beforehand using
 `board`; missing cached content blocks the build. The trusted project entry
 is arbitrary executable Node code, not a sandbox: Timonel cannot prevent
 it from independently executing external programs or accessing the network.
-The library operation accepts already resolved chart definitions and cannot
-constrain actions taken by the caller before invoking it.
+The library operation accepts already resolved chart definitions and
+optional native component associations. Keep caller-owned construct trees
+stable during compilation. It cannot constrain arbitrary author code or
+actions taken before invoking it. See [native composition](chart-composition.md).
 
 ## Registry format
 
@@ -83,6 +86,9 @@ usable by Helm; the evidence sidecars are outside it and not chart assets.
 Empty native template directories allow strict Helm lint. The result
 includes the project-relative artifact and chart paths and capability
 fingerprint; it does not print chart values or evidence contents.
+The CLI JSON result contains `report`, `digest`, `capabilityFingerprint`,
+`artifactPath`, `chartPath` and `reused`. Read the registered
+`manifest.json` for the full manifest; the library result includes it.
 
 Publication uses a private same-directory staging tree and digest reservation,
 then verifies the complete tree before a single directory rename. Existing
@@ -98,7 +104,8 @@ values and original source evidence can be sensitive; keep the registry private.
 The registry verifies against a rebuilt artifact, not arbitrary untrusted
 manifest JSON. Use [inspect](inspect.md) for standalone admission against
 a separately trusted digest and client-side Helm/policy checks. Native
-construct synthesis and complete native chart packaging remain separate
+construct synthesis is included for explicit component associations;
+complete native chart packaging and deferred resource fields remain separate
 stages. A successful registration is not approval to install.
 
 See the [Node filesystem API](https://nodejs.org/api/fs.html),

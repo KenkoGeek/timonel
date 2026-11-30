@@ -70,7 +70,16 @@ export function visitNativeCharts(
   onChart: (chart: ChartDefinition, directory: string) => void,
 ): void {
   if (!ChartDefinition.is(root)) throw new TimonelError('INVALID_INPUT');
-  visit(root, '', onChart, new Set());
+  let occurrences = 0;
+  visit(
+    root,
+    '',
+    (chart, directory) => {
+      if (++occurrences > 10_000) throw new TimonelError('CHART_ARCHIVE_LIMIT');
+      onChart(chart, directory);
+    },
+    new Set(),
+  );
 }
 
 /**

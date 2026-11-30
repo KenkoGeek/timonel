@@ -17,9 +17,9 @@ const files = compileCdk8sChart(chart);
 
 Static strings are rendered as data, not executed as Helm actions.
 Malformed or unsupported synthesized data is rejected. This adapter is
-the static resource stage; deferred resource fields, native schema
-packaging, and full native/imported compiler composition are separate
-stages.
+the static resource stage. The [composition compiler](chart-composition.md)
+uses it for explicit native components alongside pinned external archives.
+Deferred resource fields and native schema packaging remain separate stages.
 
 ## Temporary exception
 

@@ -167,7 +167,8 @@ function evidence(compiled: CompiledChart) {
  * @throws TimonelError for invalid compilation inputs, inconsistent archive
  * evidence or unavailable installed compiler metadata.
  * @remarks Does not accept caller-authored artifact files, contact a cluster,
- * execute Helm, write files, package a tgz or synthesize native constructs.
+ * execute Helm, write files or package a tgz. Explicit native components are
+ * synthesized using their caller-owned cdk8s trees.
  * Tool identities and declared capability assumptions are not a live environment
  * attestation. The artifact digest is integrity evidence, not a signature.
  * Publication and offline artifact admission are separate compiler stages.

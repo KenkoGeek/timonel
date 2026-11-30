@@ -7,6 +7,8 @@ import { buildArtifact, type BuildArtifactManifest } from './artifact.js';
 import { registerArtifact, resolveRegistry } from './artifact-registry.js';
 import { isContentDigest, type ContentDigest } from './digest.js';
 import { type CompileOptions } from './index.js';
+import { snapshotComponents } from './native-resources.js';
+import { withOfflineImports } from '../importer/acquisition-policy.js';
 
 /** Typed result of a trusted project entry for the selected environment. */
 export interface RigDefinition extends CompileOptions {
@@ -59,8 +61,8 @@ function data(value: unknown, allowed: readonly string[]): Record<string, unknow
 
 /** @internal Validate the runtime boundary of a dynamically loaded project entry. */
 export function readRigDefinition(value: unknown): RigDefinition {
-  const input = data(value, ['chart', 'capabilities', 'overlay']);
-  const { chart, capabilities, overlay } = input;
+  const input = data(value, ['chart', 'capabilities', 'overlay', 'components']);
+  const { chart, capabilities, overlay, components } = input;
   if (
     !Object.hasOwn(input, 'chart') ||
     !Object.hasOwn(input, 'capabilities') ||
@@ -74,22 +76,27 @@ export function readRigDefinition(value: unknown): RigDefinition {
     ...(!Object.hasOwn(input, 'overlay') || overlay === undefined
       ? {}
       : { overlay: snapshotValues(overlay) }),
+    ...(!Object.hasOwn(input, 'components') || components === undefined
+      ? {}
+      : { components: snapshotComponents(components) }),
   });
 }
 
 /**
  * Compile and register a content-addressed artifact locally.
  * @param chart - Validated root chart with optional verified opaque imports.
- * @param compileOptions - Explicit capability profile and optional authored overlay.
+ * @param compileOptions - Explicit capability profile, authored overlay and native components.
  * @param options - Trusted project, existing registry directory and optional fingerprint pin.
  * @returns Registration paths, immutable manifest and whether a verified artifact was reused.
  * @throws TimonelError on invalid input, fingerprint drift, unsafe or corrupt
  * registration, conflicting writer, or failed publication.
- * @remarks No network acquisition, Helm execution or cluster access. The caller
+ * @remarks No compiler-driven network acquisition, Helm execution or cluster access.
+ * Standard importChart calls remain cache-only during synthesis. The caller
  * controls the project tree and excludes hostile concurrent filesystem mutation.
  * The complete directory becomes visible through one rename; no overwrite or repair.
  * This is not a crash-durable filesystem transaction. Stale reservations after
- * process termination require manual inspection. Full native synthesis remains separate.
+ * process termination require manual inspection. Caller-owned construct trees must
+ * remain stable until the registration settles; port binding resolution is separate.
  */
 export async function rigChart(
   chart: ChartDefinition,
@@ -108,14 +115,14 @@ export async function rigChart(
       !isContentDigest(expectedFingerprint))
   )
     invalid();
-  const compileInput = data(compileOptions, ['capabilities', 'overlay']);
+  const compileInput = data(compileOptions, ['capabilities', 'overlay', 'components']);
   const definition = readRigDefinition({ ...compileInput, chart });
   const { chart: root, ...snapshot } = definition;
   const profile = definition.capabilities;
   if (expectedFingerprint !== undefined && expectedFingerprint !== profile.fingerprint)
     throw new TimonelError('ARTIFACT_FINGERPRINT_MISMATCH');
   const registry = await resolveRegistry(project, directory);
-  const artifact = await buildArtifact(root, snapshot);
+  const artifact = await withOfflineImports(() => buildArtifact(root, snapshot));
   const recordedProfile = new CapabilityProfile(artifact.manifest.capabilities);
   if (
     recordedProfile.fingerprint !== artifact.manifest.capabilityFingerprint ||

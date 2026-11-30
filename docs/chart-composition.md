@@ -15,12 +15,11 @@ rejected. File contents are preserved as strings and are not evaluated by
 the composition stage.
 
 This is an internal boundary for trusted compiler emitters, not a public
-raw-template API. The native-only entry point does not discover or resolve imported charts, verify
-archives, synthesize cdk8s resources, validate global helper collisions,
-resolve port payloads or publish files. Those capabilities require their
-respective compiler and importer stages. The current integration fixture
-uses independent test-only observation templates to verify placement and
-Helm dependency semantics; it does not certify native resource synthesis.
+raw-template API. The synchronous metadata-only entry point
+`compileChartDefinitions` does not synthesize resources or admit imported
+archives. The asynchronous compiler below combines actual cdk8s resources
+and pinned external archives. Global helper collision checks and port
+payload resolution remain separate stages.
 
 See [Helm charts](https://helm.sh/docs/topics/charts/) and
 [the Helm 4.3.2 template engine](https://github.com/helm/helm/blob/v4.3.2/pkg/engine/engine.go).
@@ -57,11 +56,59 @@ are rejected.
 
 Composition rechecks the complete lock offline. It does not resolve sources,
 write files, execute Helm, or contact registries. Native template lowering
-remains an internal compiler stage. `compileChartDefinitions` is native-only
+is an internal compiler stage, not a user-supplied emitter. `compileChartDefinitions` is native-only
 and rejects mixed trees rather than returning an incomplete chart.
 
 Explicit imported values must satisfy the admitted schema or supplemental
 contract. Unconfigured opaque imports may have incomplete schema coverage.
+
+## Compose actual native resources
+
+Associate an existing cdk8s chart with the exact native definition using a
+`Component`. Pass the associations through `CompileOptions.components`
+or as the third argument of `compileChartFiles`. The same compile options
+are accepted by `buildArtifact` and `rigChart`; a CLI project entry may
+return `components` in its `RigDefinition`.
+
+```ts
+import { App, Chart } from 'cdk8s';
+import { CapabilityProfile, ChartDefinition, Component, compile } from 'timonel';
+
+const app = new App();
+const resources = new Chart(app, 'worker');
+// Define real typed constructs in resources before compiling.
+const chart = new ChartDefinition({
+  kind: 'application',
+  metadata: { name: 'worker', version: '1.0.0' },
+});
+const components = [new Component({ id: 'worker', chart, resources })];
+const capabilities = new CapabilityProfile({ kubeVersion: '1.35.0' });
+const result = await compile(chart, { capabilities, components });
+```
+
+Definitions must be reachable from the root by object identity. Duplicate
+component IDs, definitions or resource chart associations, and components
+with declared ports are rejected; no bindings are silently ignored. A
+library chart cannot own native resources. The component list is copied
+before asynchronous work; the caller must keep its construct trees stable
+until the operation settles. Construct synthesis executes trusted author
+code and is not a sandbox.
+
+Each native definition is synthesized once per compilation, with its files
+copied into each physical placement. A nested cdk8s chart must be associated
+explicitly; it is not silently included in its parent's output. Multiple
+enabled aliases of a static native resource chart can produce conflicting
+Kubernetes identities: names are not automatically rewritten, and
+`inspect` checks the rendered output. Imported archives remain opaque.
+The compiler bounds physical traversal to 10,000 chart occurrences and
+depth 128, including native-only shared dependency graphs.
+
+The mixed integration fixture exercises native Deployments, Services,
+ConfigMaps and ServiceAccounts, nested native charts and a pinned OCI
+dependency with repeated aliases, separately authored values and literal
+template-looking strings. It compares rendered resource objects, verifies
+every registered file digest and original OCI manifest, and checks the
+CLI's registry result against the library artifact.
 
 ## Environment overlays and authored values contracts
 
@@ -159,9 +206,9 @@ not a sandbox for arbitrary JavaScript executing in the same process.
 `compile()` snapshots and validates the root overlay, returns sorted
 chart files in memory, and retains the profile without substituting
 render-time capabilities in the chart. Changing the profile changes its
-fingerprint, not the chart files. It does not synthesize cdk8s resources,
-publish a BuildArtifact, or implement the complete Voyage-level compile
-workflow; these remain separate integration stages.
+fingerprint, not the chart files for stable construct inputs. It synthesizes
+explicit native components but does not publish a BuildArtifact or implement
+complete Voyage-level binding resolution.
 
 See the pinned
 [Helm capabilities implementation](https://github.com/helm/helm/blob/v4.3.2/pkg/chart/common/capabilities.go)
@@ -171,8 +218,8 @@ and
 The original compressed archive is preserved in the compiled chart file
 tree. Helm may reserialize dependencies when it packages a parent chart;
 byte-identical preservation inside a Helm-repacked parent is not promised.
-Full package-level provenance, cdk8s synthesis, and cluster lifecycle
-certification are separate gates.
+Full package-level provenance, deferred native resource authoring and
+cluster lifecycle certification are separate gates.
 
 See [chart sources](chart-sources.md), [chart locks](chart-lock.md),
 [build artifacts](build-artifact.md), and

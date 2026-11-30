@@ -10,6 +10,8 @@ import {
   type NativeChartFile,
 } from './dependencies.js';
 import { importedDependencyFiles, type ImportedChartFile } from './imported-dependencies.js';
+import type { Component } from '../contracts/voyage.js';
+import { nativeResourceEmitter, snapshotComponents } from './native-resources.js';
 
 /** Native text or verified opaque dependency archive. */
 export type ChartFile = NativeChartFile | ImportedChartFile;
@@ -131,21 +133,22 @@ function assembleTemplates(
  * Compile metadata, defaults and opaque dependencies as binary-aware chart files.
  * @param root - Validated native chart definition, optionally with imported dependencies.
  * @param overlay - Optional compile-time root values overlay; maps merge and arrays/scalars replace.
- * @returns Immutable sorted files with original external archive bytes and locks.
+ * @param components - Explicit native resource associations in the root tree; no port bindings.
+ * @returns Immutable sorted native templates, metadata and original external archive bytes and locks.
  * @throws TimonelError if a declared native schema or imported values contract rejects
  * the authored configuration, or if validation requires unsupported coalescing.
- * @remarks No acquisition, template evaluation or filesystem publication. Native
- * template lowering is separate. Native schemas validate authored values only;
- * runtime schema packaging and full effective Helm values validation are separate.
+ * @remarks No acquisition, Helm evaluation or filesystem publication. The caller must
+ * keep its resource trees stable until compilation settles. Native schemas
+ * validate authored values only; runtime schema packaging and full effective
+ * Helm values validation are separate.
  */
 export async function compileChartFiles(
   root: ChartDefinition,
   overlay?: ChartValues,
+  components?: readonly Component[],
 ): Promise<readonly ChartFile[]> {
-  const values = overlayRoot(root, overlay);
-  const imported = await importedDependencyFiles(root, values);
-  const metadata = compileChartMetadata(root, values);
-  return sortMixed([...metadata, ...imported]);
+  const emit = nativeResourceEmitter(root, snapshotComponents(components));
+  return composeMixedChart(root, emit, overlay);
 }
 
 function sortMixed(files: ChartFile[]): readonly ChartFile[] {

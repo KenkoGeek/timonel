@@ -73,9 +73,11 @@ evidence, not a signature, permission, or proof of safe installation.
 
 This stage describes the in-memory chart file tree, not a repacked Helm
 archive, a rendered manifest, or a complete attestation of every authoring
-input. Native schema packaging, native resource synthesis, manifest
-admission from untrusted storage remain separate stages. Use the
-[rig registry](rig.md) to publish and verify a rebuilt artifact locally.
+input. Explicit native components are synthesized before the file digests
+are computed. Native schema packaging and complete deferred resource
+authoring remain separate stages. Use the [rig registry](rig.md) to
+publish and verify a rebuilt artifact locally, and [inspect](inspect.md)
+for admission against a separately trusted digest.
 Helm can reserialize dependencies when
 packaging, so the chart digest must not be described as a digest of the
 resulting compressed package.
