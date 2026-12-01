@@ -10,10 +10,10 @@ importers:
     dependencies:
       cdk8s:
         specifier: ^2.70.126
-        version: 2.70.126(constructs@10.8.1)
+        version: 2.70.129(constructs@10.8.1)
       cdk8s-plus-33:
         specifier: ^2.5.63
-        version: 2.5.63(cdk8s@2.70.126(constructs@10.8.1))(constructs@10.8.1)
+        version: 2.5.63(cdk8s@2.70.129(constructs@10.8.1))(constructs@10.8.1)
       constructs:
         specifier: ^10.8.1
         version: 10.8.1
@@ -1161,8 +1161,8 @@ packages:
     bundledDependencies:
       - minimatch
 
-  cdk8s@2.70.126:
-    resolution: {integrity: sha512-F5shTK4eyB/ICilcW4eWWw8aXi7F2hZ02O4P3mxLjeaNyPNv+IdD3P7jJ6B4QbjU5koh0yJvpfN3YZkQPe4mZQ==}
+  cdk8s@2.70.129:
+    resolution: {integrity: sha512-VuXNP+k1Z+exV06hZjPz85roAUi2gqexkIpcvjcB9GWWQHCI+VlEDpPHVyRnCoQmAqsP6XHUPyFaJNw1stXbWA==}
     engines: {node: '>= 16.20.0'}
     peerDependencies:
       constructs: ^10
@@ -2448,8 +2448,8 @@ packages:
     resolution: {integrity: sha512-C+VUP+8jis7EsQZIhDYmS5qlNtjv2yP4SNtjXK9AP1ZcTRlnSfuumaTnRfYZnYgUUYVIKqL0fRvmUGDV2fmp6g==}
     engines: {node: '>=4'}
 
-  postcss@8.5.33:
-    resolution: {integrity: sha512-RVHEU9/Pp1Fnjr/MpAJsZoADukCKhfIi15OunEYiGktIkYLkPVvC1sioWolGDS7XByMTx9m/IGbro0Js13zhnQ==}
+  postcss@8.5.34:
+    resolution: {integrity: sha512-P1Qzj0XXZjMda74C7qiVnBG90UKNbyNUAOeQRBW8X63RsIMV57gevRqjnkELdwtZ/S2/uQFksJhmwuN8xShLPw==}
     engines: {node: ^10 || ^12 || >=14}
 
   prelude-ls@1.2.1:
@@ -4088,12 +4088,12 @@ snapshots:
 
   callsites@3.1.0: {}
 
-  cdk8s-plus-33@2.5.63(cdk8s@2.70.126(constructs@10.8.1))(constructs@10.8.1):
+  cdk8s-plus-33@2.5.63(cdk8s@2.70.129(constructs@10.8.1))(constructs@10.8.1):
     dependencies:
-      cdk8s: 2.70.126(constructs@10.8.1)
+      cdk8s: 2.70.129(constructs@10.8.1)
       constructs: 10.8.1
 
-  cdk8s@2.70.126(constructs@10.8.1):
+  cdk8s@2.70.129(constructs@10.8.1):
     dependencies:
       constructs: 10.8.1
 
@@ -5409,7 +5409,7 @@ snapshots:
       find-up: 2.1.0
       load-json-file: 4.0.0
 
-  postcss@8.5.33:
+  postcss@8.5.34:
     dependencies:
       nanoid: 3.3.20
       picocolors: 1.1.1
@@ -5895,7 +5895,7 @@ snapshots:
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
-      postcss: 8.5.33
+      postcss: 8.5.34
       rolldown: 1.2.19
       tinyglobby: 0.2.17
     optionalDependencies:
